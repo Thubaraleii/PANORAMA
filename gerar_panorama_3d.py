@@ -219,8 +219,9 @@ def main():
     fig.add_trace(go.Scatter3d(x=xs, y=ys, z=z_em(np.nan_to_num(xs), np.nan_to_num(ys), ELEV_LINHA + 40), mode="lines",
                                line=dict(color=v.COR_DIQUE, width=6), name="Diques (CPRM)", legendgroup="cprm", meta="cprm", hoverinfo="name"))
     # corpos intrusivos (contornos) e area de estudo
-    lito = gpd.read_file(v.LITOLOGIA_ATUALIZADA).to_crs(CRS_UTM)
-    for nome, cor in (("Soleira", v.COR_SILL), ("Dique", v.COR_DIQUE)):
+    lito = v.itx.rotular(gpd.read_file(v.LITOLOGIA_ATUALIZADA).to_crs(CRS_UTM))
+    lito["formacao"] = lito["unidade"]
+    for nome, cor in zip(v.itx.ROTULOS, v.itx.CORES):
         xs, ys = [], []
         for g in lito.loc[lito["formacao"] == nome, "geometry"]:
             for p in ([g] if g.geom_type == "Polygon" else list(g.geoms)):
