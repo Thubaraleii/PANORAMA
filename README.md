@@ -20,7 +20,9 @@ continental), para análise regional de lineamentos, poços e geologia, como bas
 - Estatísticas por roseta: comprimento, número de lineamentos, direção média (e concentração R) e classe dominante.
 - No 3D, a seleção da roseta 1 aparece em branco e a da roseta 2 em amarelo; o restante dos conjuntos marcados fica em cinza.
 
-**Poços:** poços (ANP e SAG) dentro do recorte, como marcadores com haste proporcional à profundidade total.
+**Poços:** poços (ANP e SAG) dentro do recorte, como marcadores com haste proporcional à profundidade total; intervalos de soleiras e topos de unidade nos poços da compilação ANP/CPRM.
+
+**Regional** (botões na barra): [Recorte regional (furos)](https://thubaraleii.github.io/ZOOM3D/regional_furos_3d.html) e [Paleomapa](https://thubaraleii.github.io/geoword/reconstrucao_regional.html).
 
 ## Dados e métodos
 
@@ -47,7 +49,7 @@ O repositório contém o HTML publicado e o script gerador. Para regenerar é ne
 python gerar_panorama_3d.py
 ```
 
-Dependências Python: `numpy`, `pandas`, `geopandas`, `shapely`, `pyproj`, `rasterio`, `scipy`, `plotly`, `contextily`.
+Dependências Python: `geopandas`, `numpy`, `pandas`, `plotly`, `pyproj`, `rasterio`, `scipy`, `shapely`, `contextily`, `openpyxl`.
 
 ## Estrutura
 
@@ -65,15 +67,13 @@ assets/                   logotipo e ícones
 4. Peate, D. W. (1997). The Paraná–Etendeka Province. In: Mahoney, J. J.; Coffin, M. F. (eds.), *Large Igneous Provinces*. AGU Geophysical Monograph 100, 217–245.
 5. Mardia, K. V.; Jupp, P. E. (2000). *Directional Statistics*. Chichester: John Wiley & Sons.
 6. Fisher, N. I. (1993). *Statistical Analysis of Circular Data*. Cambridge: Cambridge University Press.
-7. Agafonkin, V. **Leaflet** — an open-source JavaScript library for interactive maps. <https://leafletjs.com>
-8. Plotly Technologies Inc. (2015). **Collaborative data science** (Plotly.js). Montréal. <https://plot.ly>
-9. Mapzen / Amazon Web Services. **Terrain Tiles** (formato Terrarium). <https://registry.opendata.aws/terrain-tiles/>
-10. OpenStreetMap contributors. **OpenStreetMap**. <https://www.openstreetmap.org/copyright>
-11. CPRM/SGB — Serviço Geológico do Brasil. **Geologia e Recursos Minerais do Estado de Santa Catarina — Mapa Geológico 1:500.000 (SIG SC)**. <https://geosgb.sgb.gov.br>
-12. ANP — Agência Nacional do Petróleo, Gás Natural e Biocombustíveis. **Dados abertos — poços**. <https://www.gov.br/anp>
-13. Harris, C. R. et al. (2020). Array programming with NumPy. *Nature*, 585, 357–362.
-14. Virtanen, P. et al. (2020). SciPy 1.0: fundamental algorithms for scientific computing in Python. *Nature Methods*, 17, 261–272.
-15. Jordahl, K. et al. **GeoPandas**. Zenodo. <https://geopandas.org>; Gillies, S. et al. **Shapely** e **Rasterio**. <https://github.com/shapely/shapely>, <https://github.com/rasterio/rasterio>.
+7. Plotly Technologies Inc. (2015). **Collaborative data science** (Plotly.js). Montréal. <https://plot.ly>
+8. Mapzen / Amazon Web Services. **Terrain Tiles** (formato Terrarium). <https://registry.opendata.aws/terrain-tiles/>
+9. CPRM/SGB — Serviço Geológico do Brasil. **Geologia e Recursos Minerais do Estado de Santa Catarina — Mapa Geológico 1:500.000 (SIG SC)**. <https://geosgb.sgb.gov.br>
+10. ANP — Agência Nacional do Petróleo, Gás Natural e Biocombustíveis. **Dados abertos — poços**. <https://www.gov.br/anp>
+11. Harris, C. R. et al. (2020). Array programming with NumPy. *Nature*, 585, 357–362.
+12. Virtanen, P. et al. (2020). SciPy 1.0: fundamental algorithms for scientific computing in Python. *Nature Methods*, 17, 261–272.
+13. Jordahl, K. et al. **GeoPandas**. Zenodo. <https://geopandas.org>; Gillies, S. et al. **Shapely** e **Rasterio**. <https://github.com/shapely/shapely>, <https://github.com/rasterio/rasterio>.
 
 ## Licença e uso
 
@@ -83,19 +83,19 @@ assets/                   logotipo e ícones
 - Os modelos são **interpretativos** e dependem da qualidade e da densidade dos dados de entrada; **não substituem** estudo geológico, hidrogeológico ou geotécnico de detalhe, nem devem ser usados como base única para decisões de engenharia, perfuração ou licenciamento.
 - Fornecido “como está”, sem garantias de qualquer tipo.
 
+Bibliotecas e ferramentas de terceiros, com suas licenças: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
 ## Créditos e fontes de dados
 
 | Fonte | Uso | Termos |
 |---|---|---|
-| Levantamento de campo do autor (pontos, estruturas, geoquímica, MDE de drone) | Dados primários da área de Taió | CC BY 4.0 (autor) |
-| CPRM/SGB — Mapa Geológico do Estado de Santa Catarina 1:500.000 (SIG SC) | Geologia regional, falhas, fraturas e diques regionais | Dados abertos CPRM/SGB — citar a fonte |
-| ANP — Tabela de poços (dados abertos) | Poços de petróleo/gás (posição e profundidade total) | Dados abertos ANP — citar a fonte |
-| Cadastro de poços do Sistema Aquífero Guarani (SAG) | Poços do SAG (posição e profundidade), arquivo KML do projeto | Citar a fonte original do cadastro |
-| OpenStreetMap contributors | Rios, estradas e localidades | ODbL 1.0 — © OpenStreetMap contributors |
-| Esri World Imagery | Imagem de satélite (tiles e textura) | Termos da Esri — uso com atribuição |
-| CARTO / OpenTopoMap | Mapas base do webmap | Atribuição nos próprios mapas (OSM, SRTM, OpenTopoMap CC-BY-SA) |
-| AWS Terrain Tiles (formato Terrarium) | Relevo e batimetria regionais (derivados de SRTM, GEBCO e outras fontes) | Atribuição conforme o provedor dos tiles |
-| Plotly.js (MIT), Leaflet (BSD-2-Clause) | Bibliotecas de visualização embutidas/carregadas nas páginas | Licenças originais |
+| Levantamento de campo do autor | Pontos, estruturas, lineamentos e MDE de drone | CC BY 4.0 (autor) |
+| CPRM/SGB — Mapa Geológico de Santa Catarina 1:500.000 (SIG SC) | Geologia, falhas, fraturas e diques | Dados abertos CPRM/SGB — citar a fonte |
+| ANP — tabela de poços (dados abertos) | Posição e profundidade total dos poços | Dados abertos ANP — citar a fonte |
+| CPRM (2013) — Mapa Hidrogeológico de Santa Catarina | Poços do Sistema Aquífero Guarani | Citar a fonte |
+| Compilação de poços ANP/CPRM do projeto PMP | Topos de unidade e intervalos intrusivos | Citar a ANP e a CPRM |
+| AWS Terrain Tiles (Terrarium) | Relevo e batimetria regionais | SRTM e GMTED2010: cortesia do U.S. Geological Survey. ETOPO1: NOAA (não usar para navegação) |
+| Esri World Imagery | Imagem de satélite | Termos da Esri. Tiles © Esri — Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community |
 
 ## Como citar
 
