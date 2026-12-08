@@ -368,6 +368,7 @@ def main():
  <div class="grupo"><label>Camadas</label><button class="cam ativo" data-m="lineamentos">Lineamentos</button><button class="cam ativo" data-m="cprm">Estruturas CPRM</button><button class="cam ativo" data-m="corpos">Corpos / Taió</button><button class="cam ativo" data-m="pocos">Poços</button></div>
  <div class="grupo"><label>Vista</label><button class="cm" data-c="-0.5,-0.85,0.55">Oblíqua</button><button class="cm" data-c="0,-0.01,1.5">Planta</button><button class="cm" data-c="0,-1.3,0.2">Perfil O→L</button><button class="cm" data-c="-1.3,0,0.2">Perfil S→N</button></div>
  <div class="grupo"><label>Direções</label><button id="btn-lateral">Rosetas</button></div>
+ <div class="grupo"><a href="https://thubaraleii.github.io/geoword/reconstrucao_regional.html"><button type="button">Paleomapa ↗</button></a></div>
  <div id="info">Relevo/batimetria: AWS Terrain Tiles · satélite: Esri · {len(pocos)} poços · área ≈ {dx / 1000:.0f} × {dy / 1000:.0f} km</div></div>
 <div id="corpo"><div id="plot"></div>
 <aside id="lateral" style="display:none">

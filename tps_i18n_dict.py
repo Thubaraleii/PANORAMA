@@ -201,3 +201,5 @@ FRAG = [
     ["Depósitos de planície de maré arenosos", "Sandy tidal-flat deposits"], ["Gnaisses Granulíticos", "Granulitic Gneisses"],
     ["Granito ", "Granite "], ["rítmica", "rhythmic"], ["pelítica", "pelitic"],
 ]
+
+DICT.update({'Paleomapa ↗': 'Paleomap ↗'})
