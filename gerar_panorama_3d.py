@@ -325,6 +325,9 @@ def main():
     ar = dict(x=1.06, y=round(1.06 * dy / dx, 4), z=round((zmax - zmin + 60) / dx, 6))
 
     logo = base64.b64encode(LOGO_PATH.read_bytes()).decode() if LOGO_PATH.exists() else ""
+    # UX: logica pura (lote de redesenho, legenda lembrada) testada no Node; embutida inteira para a pagina ficar autonoma
+    ux_js = (Path(__file__).parent / "ux_logica.js").read_text(encoding="utf-8")
+    ux_js += "\n" + (Path(__file__).parent / "ux_legenda.js").read_text(encoding="utf-8")
     html = f"""<!DOCTYPE html>
 <html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Panorama 3D — Taió Plumbing System</title>
@@ -334,23 +337,45 @@ def main():
  :root {{ --bg:{v.MARCA_NAVY}; --painel:{v.MARCA_ROXO_ESCURO}; --txt:{v.MARCA_CINZA_CLARO}; --ac:{v.MARCA_ROXO}; }}
  * {{ box-sizing:border-box; }}
  body {{ margin:0; background:var(--bg); color:var(--txt); font-family:{v.MARCA_FONTE}; overflow:hidden; }}
- #barra {{ display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:8px 14px; background:var(--painel); border-bottom:2px solid var(--ac); }}
+ #barra {{ padding:6px 14px; background:var(--painel); border-bottom:2px solid var(--ac); }}
+ /* UX (Fitts): so as 2 primeiras linhas reservam o espaco dos botoes fixos de idioma/Hub/"?" e do logo; as demais usam a largura toda */
+ #barra .fila {{ display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; margin-bottom:4px; }}
+ #barra .fila.reserva {{ padding-right:232px; }}
  #barra h1 {{ font-size:15px; margin:0 8px 0 0; }} #barra h1 b {{ color:var(--ac); }}
  .grupo {{ display:flex; gap:5px; align-items:center; font-size:12px; }}
  .grupo label {{ opacity:.7; text-transform:uppercase; font-size:10px; letter-spacing:.06em; }}
- button, select {{ background:var(--bg); color:var(--txt); border:1px solid var(--ac); border-radius:5px; padding:4px 9px; font:inherit; font-size:12px; cursor:pointer; }}
+ button, select {{ background:var(--bg); color:var(--txt); border:1px solid var(--ac); border-radius:5px; padding:4px 10px; min-height:28px; min-width:28px; font:inherit; font-size:12px; cursor:pointer; }}
+ /* UX (Fitts): alvo de pelo menos 28 px tambem na barra de ferramentas do Plotly (modebar) */
+ .js-plotly-plot .plotly .modebar-btn {{ font-size:20px !important; height:28px !important; width:28px !important; padding:4px !important; box-sizing:border-box !important; }}
  button.ativo {{ background:var(--ac); color:var(--bg); }}
- #info {{ margin-left:auto; margin-right:56px; font-size:11px; opacity:.75; }}
+ #info {{ font-size:11px; opacity:.75; text-align:center; }}
  #logo {{ position:fixed; top:8px; right:12px; width:46px; height:46px; border-radius:50%; border:2px solid var(--ac); z-index:5; }}
  #corpo {{ display:flex; }}
  #plot {{ flex:1; min-width:0; }}
  #lateral {{ width:660px; flex-shrink:0; background:var(--painel); border-left:2px solid var(--ac); padding:10px 12px; overflow-y:auto; font-size:12px; }}
  #roses {{ display:flex; gap:8px; }}
  .rosa-bloco {{ flex:1; min-width:0; }}
- .rosa-bloco h3 {{ font-size:12px; margin:6px 0 0 0; opacity:.85; }}
  @media (max-width:1150px) {{ #lateral {{ width:340px; }} #roses {{ flex-direction:column; }} }}
- #lateral h2 {{ font-size:13px; margin:0 0 6px 0; text-transform:uppercase; letter-spacing:.05em; color:var(--ac); }}
- #lateral label.ds {{ display:flex; align-items:center; gap:6px; margin:2px 0; cursor:pointer; }}
+ #lateral h2 {{ font-size:13px; margin:0; text-transform:uppercase; letter-spacing:.05em; color:var(--ac); }}
+ /* UX (Miller): cada roseta e os conjuntos sao secoes recolhiveis; a ajuda longa fica atras do "?" */
+ #lateral .cab {{ display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:28px; margin-bottom:6px; }}
+ #lateral summary {{ display:flex; align-items:center; gap:6px; min-height:28px; cursor:pointer; list-style:none; user-select:none; }}
+ #lateral summary::-webkit-details-marker {{ display:none; }}
+ #lateral summary::before {{ content:'▸'; color:var(--ac); width:10px; flex-shrink:0; }}
+ #lateral details[open] > summary::before {{ content:'▾'; }}
+ #lateral details.sec {{ background:rgba(7,23,41,.35); border:1px solid rgba(19,187,230,.3); border-radius:6px; padding:0 8px 6px; }}
+ #lateral details.sec > summary {{ font-weight:600; font-size:12px; }}
+ #lateral details.sec > summary .resumo {{ margin-left:auto; font-weight:400; opacity:.7; font-size:11px; }}
+ #lateral details.sub > summary {{ font-weight:400; }}
+ #lateral details.sub > summary .cont {{ margin-left:auto; opacity:.7; }}
+ #lateral .cab {{ flex-wrap:wrap; }}
+ #lateral details.ajuda[open] {{ flex-basis:100%; }}
+ #lateral details.ajuda[open] > summary {{ margin-left:auto; }}
+ #lateral details.ajuda > summary {{ width:28px; height:28px; justify-content:center; border:1px solid var(--ac); border-radius:50%; font-weight:600; }}
+ #lateral details.ajuda > summary::before {{ content:none; }}
+ #lateral details.ajuda[open] > summary {{ background:var(--ac); color:var(--bg); }}
+ #lateral label.ds {{ display:flex; align-items:center; gap:6px; margin:0; min-height:28px; cursor:pointer; }}
+ #lateral .linha label {{ display:inline-flex; align-items:center; gap:6px; min-height:28px; }}
  #lateral label.ds i {{ width:12px; height:4px; border-radius:2px; flex-shrink:0; }}
  #lateral label.ds span {{ margin-left:auto; opacity:.65; }}
  #lateral .linha {{ display:flex; gap:6px; align-items:center; margin:6px 0; flex-wrap:wrap; }}
@@ -361,40 +386,49 @@ def main():
  .ds-lista {{ margin-bottom:2px; }}
  #lateral .dica {{ opacity:.65; font-size:11px; line-height:1.45; }}
 </style></head><body>
+<div id="tps-carregando" role="status" style="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#071729;color:#E8EAF0;font:14px system-ui,sans-serif;text-align:center"><div><div style="font-size:18px;font-weight:600;margin-bottom:6px">Carregando o panorama 3D…</div><div style="opacity:.7">Arquivo grande (≈18 MB): pode levar alguns segundos.</div></div></div>
+<script>(function(){{try{{if(/[?&]lang=en/.test(location.search)||localStorage.getItem('tps_lang')==='en'){{var d=document.getElementById('tps-carregando').firstChild;d.firstChild.textContent='Loading the 3D panorama…';d.lastChild.textContent='Large file (≈18 MB): it may take a few seconds.';}}}}catch(e){{}}}})();</script>
 <img id="logo" src="data:image/png;base64,{logo}">
-<div id="barra"><h1><b>Panorama 3D</b> — norte de SC</h1>
+<div id="barra"><div class="fila reserva"><h1><b>Panorama 3D</b> — norte de SC</h1>
  <div class="grupo"><label>Textura</label><button class="tex ativo" data-t="tex_satelite">Satélite</button><button class="tex" data-t="tex_geologia">Geologia SC (CPRM)</button><button class="tex" data-t="tex_hipsometria">Hipsometria + batimetria</button></div>
+ </div><div class="fila reserva">
  <div class="grupo"><label>Exagero vertical</label><select id="exag"><option value="1">1×</option><option value="3">3×</option><option value="5">5×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="20">20×</option></select></div>
  <div class="grupo"><label>Camadas</label><button class="cam ativo" data-m="lineamentos">Lineamentos</button><button class="cam ativo" data-m="cprm">Estruturas CPRM</button><button class="cam ativo" data-m="corpos">Corpos / Taió</button><button class="cam ativo" data-m="pocos">Poços</button></div>
+ </div><div class="fila">
  <div class="grupo"><label>Vista</label><button class="cm" data-c="-0.5,-0.85,0.55">Oblíqua</button><button class="cm" data-c="0,-0.01,1.5">Planta</button><button class="cm" data-c="0,-1.3,0.2">Perfil O→L</button><button class="cm" data-c="-1.3,0,0.2">Perfil S→N</button></div>
  <div class="grupo"><label>Direções</label><button id="btn-lateral">Rosetas</button></div>
  <div class="grupo"><label>Regional</label><a href="https://thubaraleii.github.io/ZOOM3D/regional_furos_3d.html"><button type="button">Recorte regional (furos) ↗</button></a><a href="https://thubaraleii.github.io/geoword/reconstrucao_regional.html"><button type="button">Paleomapa ↗</button></a></div>
+ <div class="grupo" id="grp-cfg" style="display:none"><button id="restaurar" title="Volta textura, exagero, camadas e rosetas ao padrão">Restaurar padrão (0)</button></div>
+ </div>
  <div id="info">Relevo/batimetria: AWS Terrain Tiles · satélite: Esri · {len(pocos)} poços · área ≈ {dx / 1000:.0f} × {dy / 1000:.0f} km</div></div>
 <div id="corpo"><div id="plot"></div>
 <aside id="lateral" style="display:none">
- <h2>Direções dos lineamentos — comparar</h2>
+ <div class="cab"><h2>Direções dos lineamentos</h2>
+  <details class="ajuda"><summary title="Ajuda" aria-label="Ajuda">?</summary>
+   <p class="dica">Cada roseta tem seus próprios conjuntos (marque o que quer comparar) e sua própria seleção. Roseta por comprimento (km) em classes de 10°, simétrica (0–180°). <b>Preferencial</b> = classe de maior comprimento (±10°); <b>subordinada</b> = a maior classe a pelo menos 30° da preferencial. A seleção da roseta 1 aparece em <b>branco</b> no 3D e a da roseta 2 em <b>amarelo</b>; o restante dos conjuntos marcados fica em cinza.</p>
+  </details></div>
  <div id="roses">
-  <div class="rosa-bloco">
-   <h3><i class="chip" style="background:#FFFFFF"></i> Roseta 1</h3>
+  <details class="sec rosa-bloco" id="sec-A" open>
+   <summary><i class="chip" style="background:#FFFFFF"></i> Roseta 1<span class="resumo" id="res-A"></span></summary>
    <div class="linha"><label>Área</label><select id="area-A"><option value="pan">Panorama inteiro</option><option value="taio">Taió + buffer de 5 km</option></select></div>
-   <div class="ds-lista" id="ds-A"></div>
+   <details class="sub"><summary>Conjuntos<span class="cont" id="cont-A"></span></summary><div class="ds-lista" id="ds-A"></div></details>
    <div id="roseta" style="width:100%;height:280px"></div>
    <div class="stats" id="stats"></div>
-   <div class="linha"><button id="pref-A">Direção preferencial</button><button id="sub-A">Direção subordinada</button><button id="lim-A">Limpar</button></div>
-  </div>
-  <div class="rosa-bloco">
-   <h3><i class="chip" style="background:#FFD54A"></i> Roseta 2</h3>
+   <div class="linha"><button id="pref-A">Direção preferencial</button><button id="sub-A">Direção subordinada</button><button id="lim-A">Limpar seleção</button></div>
+  </details>
+  <details class="sec rosa-bloco" id="sec-B" open>
+   <summary><i class="chip" style="background:#FFD54A"></i> Roseta 2<span class="resumo" id="res-B"></span></summary>
    <div class="linha"><label>Área</label><select id="area-B"><option value="pan">Panorama inteiro</option><option value="taio">Taió + buffer de 5 km</option></select></div>
-   <div class="ds-lista" id="ds-B"></div>
+   <details class="sub"><summary>Conjuntos<span class="cont" id="cont-B"></span></summary><div class="ds-lista" id="ds-B"></div></details>
    <div id="roseta2" style="width:100%;height:280px"></div>
    <div class="stats" id="stats2"></div>
-   <div class="linha"><button id="pref-B">Direção preferencial</button><button id="sub-B">Direção subordinada</button><button id="lim-B">Limpar</button></div>
-  </div>
+   <div class="linha"><button id="pref-B">Direção preferencial</button><button id="sub-B">Direção subordinada</button><button id="lim-B">Limpar seleção</button></div>
+  </details>
  </div>
  <div class="linha"><label><input type="checkbox" id="escala-comum" checked> mesma escala radial nas duas</label></div>
- <p class="dica">Cada roseta tem seus próprios conjuntos (marque o que quer comparar) e sua própria seleção. Roseta por comprimento (km) em classes de 10°, simétrica (0–180°). <b>Preferencial</b> = classe de maior comprimento (±10°); <b>subordinada</b> = a maior classe a pelo menos 30° da preferencial. A seleção da roseta 1 aparece em <b>branco</b> no 3D e a da roseta 2 em <b>amarelo</b>; o restante dos conjuntos marcados fica em cinza.</p>
 </aside></div>
 <script>{get_plotlyjs()}</script>
+<script>{ux_js}</script>
 <script>
 var FIG = {fig_json}, AR = {{x: {ar['x']}, y: {ar['y']}, z: {ar['z']}}};
 var textura = 'tex_satelite', EXAG = {EXAGERO_PADRAO}, camadasOn = {{lineamentos: true, cprm: true, corpos: true, pocos: true}};
@@ -403,23 +437,66 @@ var DS = {ds_json};
 var dsOn = {{falha: true, fratura: true, dique: true, loc_pos: true, loc_neg: true}}, bins = {{}};
 var NOME_DS = {{}}; Object.keys(DS).forEach(function(k) {{ NOME_DS[DS[k].traco] = k; }});
 function altura() {{ return window.innerHeight - document.getElementById('barra').offsetHeight; }}
-function aplicar() {{
-  var vis = FIG.data.map(function(t) {{ var m = t.meta;
+// UX (Doherty, Tesler): cada acao vira UM redesenho do 3D (UX.novoLote + Plotly.update) e a escolha do usuario na
+// legenda (curva em 'legendonly') e lembrada: os controles nao a desfazem em silencio.
+var ocultas = [], EXAG_APLICADO = null;
+function visivelFinal() {{
+  var permitido = FIG.data.map(function(t) {{ var m = t.meta;
     if (m && m.indexOf('tex_') === 0) return m === textura;
     if (m && camadasOn.hasOwnProperty(m)) return camadasOn[m] && (!NOME_DS[t.name] || dsOn[NOME_DS[t.name]]);
     return true; }});
-  Plotly.restyle(gd, {{visible: vis}});
-  Plotly.relayout(gd, {{'scene.aspectratio': {{x: AR.x, y: AR.y, z: AR.z * EXAG}}}});
+  var atual = gd.data ? gd.data.map(function(t) {{ return t.visible; }}) : permitido;
+  var r = UX.visibilidadeFinal({{atual: atual, permitido: permitido, ocultas: ocultas}});
+  ocultas = r.ocultas; return r.visible;
 }}
+var LEG = null;
+function alternarLegenda(e) {{
+  var oculta = e.indices.every(function(i) {{ return ocultas.indexOf(i) >= 0; }});
+  ocultas = ocultas.filter(function(i) {{ return e.indices.indexOf(i) < 0; }});
+  if (!oculta) ocultas = ocultas.concat(e.indices);
+  var l = UX.novoLote();
+  l.restyle({{visible: e.indices.map(function(i) {{ return gd.data[i].visible === false ? false : (ocultas.indexOf(i) >= 0 ? 'legendonly' : true); }})}}, e.indices);
+  UX.aplicarLote(Plotly, gd, l);
+}}
+function montarLegenda() {{
+  // UX (Fitts, Miller): legenda propria com linhas de 28 px e recolhivel, no lugar da legenda do Plotly (19 px por item)
+  try {{
+    LEG = UXLegenda.montar({{
+      entradas: UX.entradasLegenda(gd.data), pai: document.body, observar: document.getElementById('barra'), aberta: window.innerHeight >= 720,
+      topo: function() {{ return document.getElementById('barra').offsetHeight; }},
+      existe: function(e) {{ return e.indices.some(function(i) {{ return gd.data[i].visible !== false; }}); }},
+      oculta: function(e) {{ return e.indices.every(function(i) {{ return ocultas.indexOf(i) >= 0; }}); }},
+      alternar: alternarLegenda,
+    }});
+    Plotly.relayout(gd, {{showlegend: false}});   // so esconde a do Plotly depois que a nossa existe
+  }} catch (erro) {{ if (window.console) console.warn('legenda propria indisponivel, mantida a do Plotly:', erro); }}
+}}
+function redesenhar(o) {{
+  var l = UX.novoLote();
+  if (o.vis) l.restyle({{visible: visivelFinal()}});
+  if (o.exag && EXAG !== EXAG_APLICADO) {{ l.relayout({{'scene.aspectratio': {{x: AR.x, y: AR.y, z: AR.z * EXAG}}}}); EXAG_APLICADO = EXAG; }}
+  if (o.dir) atualizarRosetas();
+  if (o.dir || o.d3) atualizar3d(l);
+  lembrar();
+  var p = UX.aplicarLote(Plotly, gd, l);
+  if (LEG) p.then(function() {{ LEG.renderizar(); }});
+  return p;
+}}
+function aplicar() {{ return redesenhar({{vis: true, exag: true}}); }}
 gd.style.height = altura() + 'px'; document.getElementById('lateral').style.height = altura() + 'px';
-Plotly.newPlot(gd, FIG.data, FIG.layout, {{responsive: true, displaylogo: false}}).then(function() {{ aplicar(); atualizar3d(); }});
+Plotly.newPlot(gd, FIG.data, FIG.layout, {{responsive: true, displaylogo: false}}).then(function() {{
+  redesenhar({{vis: true, exag: true, d3: true}}).then(function() {{
+    montarLegenda();
+    var c = document.getElementById('tps-carregando'); if (c) c.remove();   // aviso de carregamento
+  }});
+}});
 document.querySelectorAll('.tex').forEach(function(b) {{ b.onclick = function() {{ textura = b.dataset.t;
-  document.querySelectorAll('.tex').forEach(function(x) {{ x.classList.toggle('ativo', x === b); }}); aplicar(); }}; }});
+  document.querySelectorAll('.tex').forEach(function(x) {{ x.classList.toggle('ativo', x === b); }}); redesenhar({{vis: true}}); }}; }});
 document.querySelectorAll('.cam').forEach(function(b) {{ b.onclick = function() {{ camadasOn[b.dataset.m] = !camadasOn[b.dataset.m];
-  b.classList.toggle('ativo', camadasOn[b.dataset.m]); aplicar(); }}; }});
+  b.classList.toggle('ativo', camadasOn[b.dataset.m]); redesenhar({{vis: true}}); }}; }});
 document.querySelectorAll('.cm').forEach(function(b) {{ b.onclick = function() {{ var c = b.dataset.c.split(',').map(parseFloat);
   Plotly.relayout(gd, {{'scene.camera.eye': {{x: c[0], y: c[1], z: c[2]}}, 'scene.camera.up': {{x: 0, y: 0, z: 1}}}}); }}; }});
-document.getElementById('exag').onchange = function() {{ EXAG = parseFloat(this.value); aplicar(); }};
+document.getElementById('exag').onchange = function() {{ EXAG = parseFloat(this.value); redesenhar({{exag: true}}); }};
 window.addEventListener('resize', function() {{ gd.style.height = altura() + 'px'; document.getElementById('lateral').style.height = altura() + 'px'; Plotly.Plots.resize(gd); Plotly.Plots.resize(document.getElementById('roseta')); Plotly.Plots.resize(document.getElementById('roseta2')); }});
 
 // ---------------- rosetas de direcao dos lineamentos (2 rosetas iguais, cada uma com seus conjuntos e sua selecao) ----------------
@@ -439,13 +516,18 @@ Object.keys(DS).forEach(function(k) {{
 }});
 function rotuloAz(az) {{ az = ((az % 180) + 180) % 180; return az <= 90 ? 'N' + az.toFixed(0) + '°E' : 'N' + (180 - az).toFixed(0) + '°O'; }}
 function uniao() {{ Object.keys(DS).forEach(function(k) {{ dsOn[k] = ROSAS[0].on[k] || ROSAS[1].on[k]; }}); }}
+function atualizarContagem(r) {{
+  var ks = Object.keys(DS), n = ks.filter(function(k) {{ return r.on[k]; }}).length;
+  document.getElementById('cont-' + r.id).textContent = n + ' de ' + ks.length;
+}}
 ROSAS.forEach(function(r) {{
   var el = document.getElementById(r.lista);
   el.innerHTML = Object.keys(DS).map(function(k) {{
     return '<label class="ds"><input type="checkbox" data-k="' + k + '" checked><i style="background:' + DS[k].cor + '"></i>' + DS[k].nome +
            '<span>' + DS[k].total.toFixed(0) + ' km</span></label>';
   }}).join('');
-  el.querySelectorAll('input').forEach(function(c) {{ c.onchange = function() {{ r.on[c.dataset.k] = c.checked; r.bins = {{}}; uniao(); aplicar(); atualizarDirecoes(); }}; }});
+  atualizarContagem(r);
+  el.querySelectorAll('input').forEach(function(c) {{ c.onchange = function() {{ r.on[c.dataset.k] = c.checked; r.bins = {{}}; atualizarContagem(r); uniao(); redesenhar({{vis: true, dir: true}}); }}; }});
 }});
 function somaBins(r) {{
   var soma = new Array(NB).fill(0);
@@ -504,9 +586,10 @@ function resumo(r) {{
 }}
 function atualizarRosetas() {{
   var comum = document.getElementById('escala-comum').checked, rmax = comum ? Math.max(rmaxDe(ROSAS[0]), rmaxDe(ROSAS[1])) : 0;
-  ROSAS.forEach(function(r) {{ desenhar(r, rmax); document.getElementById(r.stats).innerHTML = resumo(r); }});
+  ROSAS.forEach(function(r) {{ desenhar(r, rmax); document.getElementById(r.stats).innerHTML = resumo(r);
+    document.getElementById('res-' + r.id).textContent = r.area === 'taio' ? 'Taió + buffer de 5 km' : 'Panorama inteiro'; }});
 }}
-function atualizar3d() {{
+function atualizar3d(l) {{
   var idx = [], X = [], Y = [], Z = [], cx = [], cy = [], cz = [];
   var alg = ROSAS.some(function(r) {{ return nSel(r) > 0 || r.area === 'taio'; }});
   var hl = ROSAS.map(function() {{ return {{x: [], y: [], z: []}}; }});
@@ -527,9 +610,49 @@ function atualizar3d() {{
   }});
   idx.push(FIG.data.findIndex(function(t) {{ return t.meta === 'ctx'; }})); X.push(cx); Y.push(cy); Z.push(cz);
   ROSAS.forEach(function(r, q) {{ idx.push(FIG.data.findIndex(function(t) {{ return t.meta === r.trace; }})); X.push(hl[q].x); Y.push(hl[q].y); Z.push(hl[q].z); }});
-  Plotly.restyle(gd, {{x: X, y: Y, z: Z}}, idx);
+  l.restyle({{x: X, y: Y, z: Z}}, idx);
 }}
-function atualizarDirecoes() {{ atualizarRosetas(); atualizar3d(); }}
+function atualizarDirecoes() {{ return redesenhar({{dir: true}}); }}
+
+// ---------------- UX (Tesler): lembra a configuracao entre visitas e conta o que difere do padrao ----------------
+// Fica so neste navegador (localStorage); nao guarda cortes de dados nem selecao de direcao. Bloqueado = segue sem lembrar.
+var CHAVE_CFG = 'tps_cfg_panorama_v1', ARM = null;
+try {{ ARM = window.localStorage; }} catch (e) {{ ARM = null; }}
+var DS_KS = Object.keys(DS);
+function estadoAtual() {{
+  var e = {{textura: textura, exag: EXAG, camadas: {{}}, ros: {{}}}};
+  Object.keys(camadasOn).forEach(function(k) {{ e.camadas[k] = camadasOn[k]; }});
+  ROSAS.forEach(function(r) {{ var o = {{area: r.area}}; DS_KS.forEach(function(k) {{ o[k] = !!r.on[k]; }}); e.ros[r.id] = o; }});
+  return e;
+}}
+var PADRAO_CFG = estadoAtual();
+var VALIDOS_CFG = {{'textura': ['tex_satelite', 'tex_geologia', 'tex_hipsometria'], 'exag': [1, 3, 5, 8, 12, 20], 'ros.A.area': ['pan', 'taio'], 'ros.B.area': ['pan', 'taio']}};
+function aplicarEstado(e) {{
+  textura = e.textura; EXAG = e.exag;
+  Object.keys(camadasOn).forEach(function(k) {{ camadasOn[k] = e.camadas[k]; }});
+  ROSAS.forEach(function(r) {{ r.area = e.ros[r.id].area; r.bins = {{}}; DS_KS.forEach(function(k) {{ r.on[k] = e.ros[r.id][k]; }}); }});
+  uniao();
+  document.querySelectorAll('.tex').forEach(function(b) {{ b.classList.toggle('ativo', b.dataset.t === textura); }});
+  document.querySelectorAll('.cam').forEach(function(b) {{ b.classList.toggle('ativo', !!camadasOn[b.dataset.m]); }});
+  document.getElementById('exag').value = String(EXAG);
+  ROSAS.forEach(function(r) {{
+    document.getElementById('area-' + r.id).value = r.area;
+    document.getElementById(r.lista).querySelectorAll('input').forEach(function(c) {{ c.checked = !!r.on[c.dataset.k]; }});
+    atualizarContagem(r);
+  }});
+}}
+function lembrar() {{
+  var n = UX.contarAlterados(estadoAtual(), PADRAO_CFG);
+  document.getElementById('grp-cfg').style.display = n ? '' : 'none';
+  document.getElementById('restaurar').textContent = 'Restaurar padrão (' + n + ')';
+  if (!ARM) return;
+  if (n) UX.gravarConfig(ARM, CHAVE_CFG, estadoAtual()); else try {{ ARM.removeItem(CHAVE_CFG); }} catch (e) {{ /* sem acesso */ }}
+}}
+document.getElementById('restaurar').onclick = function() {{
+  aplicarEstado(JSON.parse(JSON.stringify(PADRAO_CFG)));
+  atualizarRosetas(); redesenhar({{vis: true, exag: true, dir: true}});
+}};
+aplicarEstado(UX.lerConfig(ARM, CHAVE_CFG, PADRAO_CFG, VALIDOS_CFG));
 atualizarRosetas();
 ROSAS.forEach(function(r) {{
   document.getElementById('area-' + r.id).onchange = function() {{ r.area = this.value; r.bins = {{}}; atualizarDirecoes(); }};
@@ -538,6 +661,9 @@ ROSAS.forEach(function(r) {{
   document.getElementById('lim-' + r.id).onclick = function() {{ r.bins = {{}}; atualizarDirecoes(); }};
 }});
 document.getElementById('escala-comum').onchange = atualizarRosetas;
+// UX (Miller): painel estreito abre so a roseta 1; ao abrir/fechar uma secao, o grafico dela e redimensionado
+if (window.innerWidth <= 1150) document.getElementById('sec-B').open = false;
+ROSAS.forEach(function(r) {{ document.getElementById('sec-' + r.id).addEventListener('toggle', function() {{ if (this.open) Plotly.Plots.resize(r.div); }}); }});
 document.getElementById('btn-lateral').onclick = function() {{
   var l = document.getElementById('lateral'), vis = l.style.display !== 'none';
   l.style.display = vis ? 'none' : 'block'; this.classList.toggle('ativo', !vis);
@@ -547,7 +673,8 @@ document.getElementById('btn-lateral').onclick = function() {{
     OUT_HTML.write_text(html, encoding="utf-8")
     sys.path.insert(0, str(Path(__file__).parent)) if 'sys' in globals() else __import__('sys').path.insert(0, str(Path(__file__).parent))
     import tps_i18n  # botao de idioma (PT/EN) e volta ao hub
-    tps_i18n.injetar(OUT_HTML, css="#barra{padding-right:200px}")
+    # UX (Fitts): a barra reserva o espaco dos botoes fixos (idioma/Hub/"?" + logo) e esses botoes tem 28 px
+    tps_i18n.injetar(OUT_HTML, css="#tps-i18n-box button{min-height:28px;min-width:28px}")
     print(f"Salvo em: {OUT_HTML} ({OUT_HTML.stat().st_size / 1e6:.1f} MB)")
 
 

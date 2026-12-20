@@ -203,3 +203,14 @@ FRAG = [
 ]
 
 DICT.update({'Paleomapa ↗': 'Paleomap ↗'})
+
+# UX (Miller): textos do painel de rosetas do Panorama 3D, que agora tem secoes recolhiveis e ajuda atras do "?"
+DICT.update({
+    "Direções dos lineamentos": "Lineament directions", "Conjuntos": "Sets", "Limpar seleção": "Clear selection",
+    "Ajuda": "Help",
+})
+RX.append([r"^(\d+) de (\d+)$", "", "$1 of $2"])
+RX.append([r"^Restaurar padrão \((\d+)\)$", "", "Restore defaults ($1)"])
+DICT.update({"Volta textura, exagero, camadas e rosetas ao padrão": "Resets texture, exaggeration, layers and rosettes to default"})
+DICT.update({"Legenda": "Legend", "Exagero vertical": "Vertical exaggeration"})
+DICT.update({"Volta cor, camadas, estruturas, exagero e tema ao padrão": "Resets colour, layers, structures, exaggeration and theme to default"})
