@@ -48,7 +48,7 @@ URL_TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}
 
 PLANILHA_POCOS = BANCO / "dados_base" / "pocos_ANP_isolados.xlsx"
 MILANI_JSON = AQUI / "dados_regionais" / "milani_esquema.json"
-COR_DISCO = "#B14DFF"
+COR_DISCO = "#2E8B57"   # soleiras = Serra Geral: mesma cor da CPRM
 R_DISCO_KM = 30.0              # raio ESQUEMATICO dos discos das soleiras dos pocos (nao medido)
 
 
@@ -280,6 +280,17 @@ def main():
         fig.add_trace(go.Mesh3d(x=np.round(X, 0), y=np.round(Y, 0), z=np.round(Z, 0), i=I, j=J, k=K, color=COR_DISCO, flatshading=True,
                                 name="Soleiras na seção (discos esquemáticos)", legendgroup="bl_discos_cut", showlegend=primeira_faixa_, meta="bl_disc_cut",
                                 hoverinfo="name", lighting=dict(ambient=1.0, diffuse=0.0)))
+    # intervalos de soleira medidos nos poços, sobre a cortina (a seção aberta mostra as soleiras sem precisar ligar os discos)
+    bx, by, bz = [], [], []
+    for c in B.corpos:
+        if not (s_in <= c["s"] <= s_out):
+            continue
+        qx_, qy_ = B.ponto(c["s"])
+        qx_, qy_ = float(qx_) - B.n[0] * 90.0, float(qy_) - B.n[1] * 90.0
+        bx += [qx_, qx_, None]; by += [qy_, qy_, None]; bz += [c["ztop"], min(c["zbot"], c["ztop"] - 25.0), None]
+    if bx:
+        fig.add_trace(go.Scatter3d(x=bx, y=by, z=bz, mode="lines", line=dict(color=COR_DISCO, width=9), name="Soleiras medidas nos poços (Serra Geral)",
+                                   legendgroup="bl_soleiras_poco", showlegend=True, hoverinfo="name", meta="bl_cut"))
     # corte do terreno: so o lado norte da reta (JS troca os indices dos triangulos)
     cxt, cyt = base["x"][ti].astype(float) + base["x"][tj] + base["x"][tk], base["y"][ti].astype(float) + base["y"][tj] + base["y"][tk]
     norte_t = B.norte(cxt / 3.0, cyt / 3.0) >= 0
@@ -509,7 +520,7 @@ def main():
  </div><div class="fila">
  <div class="grupo"><label>Vista</label><button class="cm" data-c="-0.5,-0.85,0.55">Oblíqua</button><button class="cm" data-c="0,-0.01,1.5">Planta</button><button class="cm" data-c="0,-1.3,0.2">Perfil O→L</button><button class="cm" data-c="-1.3,0,0.2">Perfil S→N</button></div>
  <div class="grupo"><label>Direções</label><button id="btn-lateral">Rosetas</button></div>
- <div class="grupo"><label>Bloco</label><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-corte" title="Tira a metade sul do terreno e mostra a seção dos poços ANP de SC (cortina)">Abrir seção dos poços</button><button id="b-disc" title="Discos esquemáticos (raio de {R_DISCO_KM:.0f} km, extensão não medida) nas cotas das soleiras vistas nos poços; deixa o terreno translúcido. Com a seção aberta, onde os discos cruzam a cortina aparecem faixas violeta">Soleiras dos poços</button></div>
+ <div class="grupo"><label>Bloco</label><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-corte" title="Tira a metade sul do terreno e mostra a seção dos poços ANP de SC (cortina)">Abrir seção dos poços</button><button id="b-disc" title="Discos esquemáticos (raio de {R_DISCO_KM:.0f} km, extensão não medida) nas cotas das soleiras vistas nos poços; deixa o terreno translúcido. Com a seção aberta, onde os discos cruzam a cortina aparecem faixas verdes">Soleiras dos poços</button></div>
  <div class="grupo"><label>Regional</label><a href="https://tplumbingsystem.github.io/TPS_SEC2D/secao_regional.html"><button type="button" title="Seção regional: esquema da Bacia do Paraná e poços ANP de Santa Catarina">Seção regional ↗</button></a></div>
  <div class="grupo" id="grp-cfg" style="display:none"><button id="restaurar" title="Volta textura, exagero, camadas e rosetas ao padrão">Restaurar padrão (0)</button></div>
  </div>
