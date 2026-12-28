@@ -123,3 +123,7 @@ O botão **Soleiras dos poços** liga discos esquemáticos (raio de 15 km, `R_DI
 ## Barra de ferramentas: cor por função (piloto, 28/12/2026)
 
 Os grupos da barra têm uma cor pelo tipo de função (`ux_cores.css`, matriz em `../_ux`): ciano = camadas que liga e desliga; violeta = fundo e aparência; azul-aço = câmera; rosa = corte; branco-gelo = análise (rosetas); cinza tracejado = link para outra página. Preenchido = ligado; só contorno = desligado ou ação de um clique. São cores só da interface, diferentes das cores das unidades geológicas. "Abrir seção dos poços" foi para o grupo Corte e "Camadas da bacia" e "Soleiras dos poços" para Camadas.
+
+## Geofísica regional (Tilt)
+
+Botão **Geofísica regional (Tilt)** em Camadas: `Regional_Tilt_AGG_mag_4012.tif` (de `0_ORGANIZADO\02_Dados_GIS_Base\Geofisica_Organizada\Regional`, só leitura) desenhado como superfície sobre o relevo, passo de 350 m, só onde há dado (≈ 112 × 126 km). É uma **imagem de cores**: sem barra de cores e sem valores; origem e processamento a confirmar. A superfície some com a seção dos poços aberta. Os detalhes locais (Central, Norte e Sul) estão nos cubinhos do repositório `zooms3d`.
