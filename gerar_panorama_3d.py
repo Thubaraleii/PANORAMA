@@ -48,6 +48,8 @@ URL_TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}
 
 PLANILHA_POCOS = BANCO / "dados_base" / "pocos_ANP_isolados.xlsx"
 MILANI_JSON = AQUI / "dados_regionais" / "milani_esquema.json"
+COR_DISCO = "#B14DFF"
+R_DISCO_KM = 30.0              # raio ESQUEMATICO dos discos das soleiras dos pocos (nao medido)
 
 
 def camadas_planilha_pocos(f_relevo, nomes_permitidos):
@@ -242,12 +244,48 @@ def main():
         hx += [float(px0)] * 2 + [np.nan]; hy += [float(py0)] * 2 + [np.nan]; hz += [zt0, p["collar"] - p["td"], np.nan]
     fig.add_trace(go.Scatter3d(x=hx, y=hy, z=hz, mode="lines", line=dict(color="#FFFFFF", width=3), name="Poços projetados na cortina", showlegend=False,
                                hoverinfo="skip", meta="bl_cut"))
+    # ---- discos das soleiras vistas nos poços: extensão ESQUEMÁTICA (raio fixo, não medido) ----
+    R_DISCO = R_DISCO_KM * 1000.0
+    MIN_ESP = 40.0                                   # espessura mínima desenhada (as soleiras de poço têm de 1 a ~100 m)
+    DX, DY, DZ, DI, DJ, DK = [], [], [], [], [], []
+    tx_, ty_, tz_, tt_ = [], [], [], []
+    for c in B.corpos:
+        if not (PANORAMA[0] <= c["e"] <= PANORAMA[2] and PANORAMA[1] <= c["n"] <= PANORAMA[3]):
+            continue
+        zt, zb = c["ztop"], min(c["zbot"], c["ztop"] - MIN_ESP)
+        X, Y, Z, I, J, K = BB.cilindro(c["e"], c["n"], zt, zb, R_DISCO)
+        off_ = sum(len(a_) for a_ in DX)
+        DX.append(X); DY.append(Y); DZ.append(Z); DI.append(I + off_); DJ.append(J + off_); DK.append(K + off_)
+        tx_.append(c["e"]); ty_.append(c["n"]); tz_.append((zt + zb) / 2)
+        tt_.append(f"<b>{c['poco']}</b><br>soleira de {c['esp']:.0f} m a {c['prof']:.0f} m de profundidade<br>encaixante: {c['host']}<br>disco esquemático de {R_DISCO_KM:.0f} km de raio (extensão não medida)")
+    if DX:
+        fig.add_trace(go.Mesh3d(x=np.round(np.concatenate(DX), 0), y=np.round(np.concatenate(DY), 0), z=np.round(np.concatenate(DZ), 0),
+                                i=np.concatenate(DI), j=np.concatenate(DJ), k=np.concatenate(DK), color=COR_DISCO, opacity=0.6, flatshading=True,
+                                name="Soleiras dos poços (discos esquemáticos)", legendgroup="bl_discos", showlegend=True, meta="bl_disc", hoverinfo="skip",
+                                lighting=dict(ambient=0.9, diffuse=0.2)))
+        fig.add_trace(go.Scatter3d(x=tx_, y=ty_, z=tz_, mode="markers", marker=dict(size=3, color="#FFFFFF"), text=tt_, hoverinfo="text",
+                                   name="Soleiras dos poços (centros)", legendgroup="bl_discos", showlegend=False, meta="bl_disc"))
+    # onde o disco cruza o plano da cortina (distância do poço à reta menor que o raio) aparece uma faixa na seção
+    primeira_faixa = True
+    for c in B.corpos:
+        if abs(c["off"]) >= R_DISCO_KM or not (s_in <= c["s"] <= s_out):
+            continue
+        h = float(np.sqrt(R_DISCO_KM ** 2 - c["off"] ** 2))
+        sc_ = np.linspace(max(c["s"] - h, s_in), min(c["s"] + h, s_out), 12)
+        qx_, qy_ = B.ponto(sc_)
+        qx_, qy_ = qx_ - B.n[0] * 120.0, qy_ - B.n[1] * 120.0      # 120 m para o lado da câmera, para não ficar dentro da cortina
+        zt, zb = c["ztop"], min(c["zbot"], c["ztop"] - MIN_ESP)
+        X, Y, Z, I, J, K = BB.faixa(qx_, qy_, np.full(len(qx_), zt), np.full(len(qx_), zb))
+        primeira_faixa_ = primeira_faixa; primeira_faixa = False
+        fig.add_trace(go.Mesh3d(x=np.round(X, 0), y=np.round(Y, 0), z=np.round(Z, 0), i=I, j=J, k=K, color=COR_DISCO, flatshading=True,
+                                name="Soleiras na seção (discos esquemáticos)", legendgroup="bl_discos_cut", showlegend=primeira_faixa_, meta="bl_disc_cut",
+                                hoverinfo="name", lighting=dict(ambient=1.0, diffuse=0.0)))
     # corte do terreno: so o lado norte da reta (JS troca os indices dos triangulos)
     cxt, cyt = base["x"][ti].astype(float) + base["x"][tj] + base["x"][tk], base["y"][ti].astype(float) + base["y"][tj] + base["y"][tk]
     norte_t = B.norte(cxt / 3.0, cyt / 3.0) >= 0
     CORTE = dict(F=[base64.b64encode(a.astype("<i4").tobytes()).decode() for a in (ti, tj, tk)],
                  N=[base64.b64encode(a[norte_t].astype("<i4").tobytes()).decode() for a in (ti, tj, tk)])
-    BLOCO_INFO = dict(azimute=round(float(np.degrees(np.arctan2(B.d[0], B.d[1])) % 360), 0), s_max=round(B.s_max, 0), ajuste=round(B.ajuste, 0),
+    BLOCO_INFO = dict(raio_disco=R_DISCO_KM, azimute=round(float(np.degrees(np.arctan2(B.d[0], B.d[1])) % 360), 0), s_max=round(B.s_max, 0), ajuste=round(B.ajuste, 0),
                       pocos=len(B.pocos), s_in=round(s_in, 0), s_out=round(s_out, 0))
 
     janela = box(*PANORAMA)
@@ -471,12 +509,12 @@ def main():
  </div><div class="fila">
  <div class="grupo"><label>Vista</label><button class="cm" data-c="-0.5,-0.85,0.55">Oblíqua</button><button class="cm" data-c="0,-0.01,1.5">Planta</button><button class="cm" data-c="0,-1.3,0.2">Perfil O→L</button><button class="cm" data-c="-1.3,0,0.2">Perfil S→N</button></div>
  <div class="grupo"><label>Direções</label><button id="btn-lateral">Rosetas</button></div>
- <div class="grupo"><label>Bloco</label><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-corte" title="Tira a metade sul do terreno e mostra a seção dos poços ANP de SC (cortina)">Abrir seção dos poços</button></div>
+ <div class="grupo"><label>Bloco</label><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-corte" title="Tira a metade sul do terreno e mostra a seção dos poços ANP de SC (cortina)">Abrir seção dos poços</button><button id="b-disc" title="Discos esquemáticos (raio de {R_DISCO_KM:.0f} km, extensão não medida) nas cotas das soleiras vistas nos poços; deixa o terreno translúcido. Com a seção aberta, onde os discos cruzam a cortina aparecem faixas violeta">Soleiras dos poços</button></div>
  <div class="grupo"><label>Regional</label><a href="https://tplumbingsystem.github.io/TPS_SEC2D/secao_regional.html"><button type="button" title="Seção regional: esquema da Bacia do Paraná e poços ANP de Santa Catarina">Seção regional ↗</button></a></div>
  <div class="grupo" id="grp-cfg" style="display:none"><button id="restaurar" title="Volta textura, exagero, camadas e rosetas ao padrão">Restaurar padrão (0)</button></div>
  </div>
  <div id="info">Relevo/batimetria: AWS Terrain Tiles · satélite: Esri · {len(pocos)} poços · área ≈ {dx / 1000:.0f} × {dy / 1000:.0f} km
-  <br>Bloco da bacia: camadas dos {BLOCO_INFO['pocos']} poços ANP de SC projetadas numa reta (azimute {BLOCO_INFO['azimute']:.0f}°) e estendidas na perpendicular a ela; entre poços é interpolação linear; abaixo do fundo dos poços, só esquema (Milani e Zalán, 1998); a leste dos poços, sem controle.</div></div>
+  <br>Bloco da bacia: camadas dos {BLOCO_INFO['pocos']} poços ANP de SC projetadas numa reta (azimute {BLOCO_INFO['azimute']:.0f}°) e estendidas na perpendicular a ela; entre poços é interpolação linear; abaixo do fundo dos poços, só esquema (Milani e Zalán, 1998); a leste dos poços, sem controle. Discos das soleiras: raio esquemático de {BLOCO_INFO['raio_disco']:.0f} km, não medido; espessuras menores que {MIN_ESP:.0f} m são desenhadas com {MIN_ESP:.0f} m.</div></div>
 <div id="corpo"><div id="plot"></div>
 <aside id="lateral" style="display:none">
  <div class="cab"><h2>Direções dos lineamentos</h2>
@@ -509,7 +547,7 @@ def main():
 var FIG = {fig_json}, AR = {{x: {ar['x']}, y: {ar['y']}, z: {ar['z']}}};
 var textura = 'tex_satelite', EXAG = {EXAGERO_PADRAO}, camadasOn = {{lineamentos: true, cprm: true, corpos: true, pocos: true}};
 var gd = document.getElementById('plot');
-var BL = {{camadas: true, corte: false}}, CORTE = {corte_json};
+var BL = {{camadas: true, corte: false, discos: false}}, CORTE = {corte_json};
 var DS = {ds_json};
 var dsOn = {{falha: true, fratura: true, dique: true, loc_pos: true, loc_neg: true}}, bins = {{}};
 var NOME_DS = {{}}; Object.keys(DS).forEach(function(k) {{ NOME_DS[DS[k].traco] = k; }});
@@ -522,6 +560,8 @@ function visivelFinal() {{
     if (m === 'bl_lisa') return !BL.camadas && !BL.corte;
     if (m === 'bl_full') return BL.camadas && !BL.corte;
     if (m === 'bl_cut') return BL.corte;
+    if (m === 'bl_disc') return BL.discos && !BL.corte;
+    if (m === 'bl_disc_cut') return BL.corte;
     if (m && m.indexOf('tex_') === 0) return m === textura;
     if (m && camadasOn.hasOwnProperty(m)) return camadasOn[m] && (!NOME_DS[t.name] || dsOn[NOME_DS[t.name]]);
     return true; }});
@@ -583,11 +623,14 @@ var TRI = {{F: CORTE.F.map(i32), N: CORTE.N.map(i32)}};
 function aplicarBloco() {{
   document.getElementById('b-bl').classList.toggle('ativo', BL.camadas);
   document.getElementById('b-corte').classList.toggle('ativo', BL.corte);
+  document.getElementById('b-disc').classList.toggle('ativo', BL.discos);
   var T = BL.corte ? TRI.N : TRI.F;
+  Plotly.restyle(gd, {{opacity: IDX_TEX.map(function() {{ return (BL.discos && !BL.corte) ? 0.3 : 1; }})}}, IDX_TEX);
   Plotly.restyle(gd, {{i: IDX_TEX.map(function() {{ return T[0]; }}), j: IDX_TEX.map(function() {{ return T[1]; }}), k: IDX_TEX.map(function() {{ return T[2]; }})}}, IDX_TEX);
   return redesenhar({{vis: true, d3: true}});
 }}
 document.getElementById('b-bl').onclick = function() {{ BL.camadas = !BL.camadas; if (!BL.camadas) BL.corte = false; aplicarBloco(); }};
+document.getElementById('b-disc').onclick = function() {{ BL.discos = !BL.discos; aplicarBloco(); }};
 document.getElementById('b-corte').onclick = function() {{ BL.corte = !BL.corte; if (BL.corte) BL.camadas = true; aplicarBloco(); }};
 document.getElementById('exag').onchange = function() {{ EXAG = parseFloat(this.value); redesenhar({{exag: true}}); }};
 window.addEventListener('resize', function() {{ gd.style.height = altura() + 'px'; document.getElementById('lateral').style.height = altura() + 'px'; Plotly.Plots.resize(gd); Plotly.Plots.resize(document.getElementById('roseta')); Plotly.Plots.resize(document.getElementById('roseta2')); }});
@@ -744,7 +787,7 @@ function lembrar() {{
 }}
 document.getElementById('restaurar').onclick = function() {{
   aplicarEstado(JSON.parse(JSON.stringify(PADRAO_CFG)));
-  BL.camadas = true; BL.corte = false; aplicarBloco();
+  BL.camadas = true; BL.corte = false; BL.discos = false; aplicarBloco();
   atualizarRosetas(); redesenhar({{vis: true, exag: true, dir: true}});
 }};
 aplicarEstado(UX.lerConfig(ARM, CHAVE_CFG, PADRAO_CFG, VALIDOS_CFG));

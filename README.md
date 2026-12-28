@@ -115,3 +115,7 @@ As camadas das paredes do bloco e a cortina vêm das colunas dos **11 poços ANP
 - **Abaixo do fundo dos poços não há controle.** O preenchimento até o embasamento segue, só como ilustração, o contato do esquema de Milani e Zalán (1998) digitalizado (`dados_regionais/milani_esquema.json`), deslocado por uma constante (mediana nos poços que atingiram o embasamento; resíduos de até ~800 m).
 - A leste do último poço (até 10 km além dele) as paredes ficam em cor neutra: **sem controle**.
 - Com a seção aberta, as linhas (lineamentos, falhas, fraturas, diques) da metade removida deixam de ser desenhadas.
+
+### Discos das soleiras dos poços
+
+O botão **Soleiras dos poços** liga discos esquemáticos (raio de 30 km, `R_DISCO_KM` em `gerar_panorama_3d.py`) nas cotas de cada soleira de diabásio vista nos poços ANP (aba `Corpos_intrusivos`). **O raio é uma escolha de desenho, não uma medida**; soleiras mais finas que 40 m são desenhadas com 40 m. Os discos deixam o terreno translúcido. Com a seção dos poços aberta, onde o disco cruza a cortina aparece uma faixa violeta (a corda do disco na reta). A Serra Geral usa a cor da CPRM (`#2E8B57`, camada de litologia do SIG SC).

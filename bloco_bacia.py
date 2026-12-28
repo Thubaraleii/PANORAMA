@@ -13,9 +13,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+COR_SERRA_GERAL = "#2E8B57"   # cor da CPRM (SIG SC, camada de litologia) para a Serra Geral
+
 # unidades dos poços, de cima para baixo: (coluna, rótulo, cor). Mesmas cores da seção regional (sec2d).
 UNIDADES = [
-    ("Gp_SerraGeral", "Serra Geral", "#8C5948"),
+    ("Gp_SerraGeral", "Serra Geral", COR_SERRA_GERAL),
     ("Fm_Botucatu", "Botucatu", "#E8D27A"),
     ("Fm_Piramboia", "Pirambóia", "#F2E24A"),
     ("Fm_RosarioDoSul", "Rosário do Sul", "#E3C65A"),
@@ -79,6 +81,17 @@ class BlocoBacia:
         self.s_poco = np.array([p["s"] for p in self.pocos])
         self.topos, self.piso_poco, self.emb_poco = np.array(topos), np.array(pisos), np.array(emb)
         self.s_max = float(self.s_poco.max()) + S_MARGEM_LESTE
+
+        # corpos intrusivos (soleiras de diabásio) atravessados pelos poços: cota do topo e da base, espessura e encaixante
+        pos = {p["nome"]: p for p in self.pocos}
+        self.corpos = []
+        for r in xl["Corpos_intrusivos"].itertuples():
+            p = pos.get(r.Poco)
+            if p is None:
+                continue
+            self.corpos.append(dict(poco=r.Poco, e=p["e"], n=p["n"], s=p["s"], off=float(self.proj(p["e"], p["n"])[1]),
+                                    ztop=p["collar"] - float(r.prof_topo_m), zbot=p["collar"] - float(r.prof_base_m),
+                                    prof=float(r.prof_topo_m), esp=float(r.espessura_m), host=str(r.unidade_encaixante)))
 
         # contato de base de Milani (digitalizado), mapeado no trecho final do esquema (borda SE): x = x_fim - extensão + s
         m = json.loads(Path(milani_json).read_text(encoding="utf-8"))
@@ -152,3 +165,18 @@ def recortar(X, Y, Z, I, J, K, manter):
     usados, novo = np.unique(np.concatenate([I, J, K]), return_inverse=True)
     n = len(I)
     return X[usados], Y[usados], Z[usados], novo[:n], novo[n:2 * n], novo[2 * n:]
+
+
+def cilindro(cx, cy, zt, zb, R, n=40):
+    """Disco (cilindro baixo) centrado em (cx, cy) entre as cotas zb e zt: x,y,z,i,j,k para Mesh3d."""
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    x, y = cx + R * np.cos(a), cy + R * np.sin(a)
+    X = np.concatenate([[cx, cx], x, x])
+    Y = np.concatenate([[cy, cy], y, y])
+    Z = np.concatenate([[zt, zb], np.full(n, zt), np.full(n, zb)])
+    k = np.arange(n)
+    k1 = (k + 1) % n
+    I = np.concatenate([np.zeros(n, int), np.ones(n, int), 2 + k, 2 + k])
+    J = np.concatenate([2 + k, 2 + n + k1, 2 + k1, 2 + n + k1])
+    K = np.concatenate([2 + k1, 2 + n + k, 2 + n + k, 2 + n + k])
+    return X, Y, Z, I, J, K
