@@ -450,6 +450,7 @@ def main():
     logo = base64.b64encode(LOGO_PATH.read_bytes()).decode() if LOGO_PATH.exists() else ""
     # UX: logica pura (lote de redesenho, legenda lembrada) testada no Node; embutida inteira para a pagina ficar autonoma
     ux_js = (Path(__file__).parent / "ux_logica.js").read_text(encoding="utf-8")
+    ux_cores = (Path(__file__).parent / "ux_cores.css").read_text(encoding="utf-8")
     ux_js += "\n" + (Path(__file__).parent / "ux_legenda.js").read_text(encoding="utf-8")
     html = f"""<!DOCTYPE html>
 <html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -472,6 +473,7 @@ def main():
  .js-plotly-plot .plotly .modebar-btn {{ font-size:20px !important; height:28px !important; width:28px !important; padding:4px !important; box-sizing:border-box !important; }}
  button.ativo {{ background:var(--ac); color:var(--bg); }}
  #info {{ font-size:11px; opacity:.75; text-align:center; }}
+ {ux_cores}
  #logo {{ position:fixed; top:8px; right:12px; width:46px; height:46px; border-radius:50%; border:2px solid var(--ac); z-index:5; }}
  #corpo {{ display:flex; }}
  #plot {{ flex:1; min-width:0; }}
@@ -513,15 +515,15 @@ def main():
 <script>(function(){{try{{if(/[?&]lang=en/.test(location.search)||localStorage.getItem('tps_lang')==='en'){{var d=document.getElementById('tps-carregando').firstChild;d.firstChild.textContent='Loading the 3D panorama…';d.lastChild.textContent='Large file (≈18 MB): it may take a few seconds.';}}}}catch(e){{}}}})();</script>
 <img id="logo" src="data:image/png;base64,{logo}">
 <div id="barra"><div class="fila reserva"><h1><b>Panorama 3D</b> — norte de SC</h1>
- <div class="grupo"><label>Textura</label><button class="tex ativo" data-t="tex_satelite">Satélite</button><button class="tex" data-t="tex_geologia">Geologia SC (CPRM)</button><button class="tex" data-t="tex_hipsometria">Hipsometria + batimetria</button></div>
+ <div class="grupo c-fundo"><label>Fundo</label><button class="tex ativo" data-t="tex_satelite">Satélite</button><button class="tex" data-t="tex_geologia">Geologia SC (CPRM)</button><button class="tex" data-t="tex_hipsometria">Hipsometria + batimetria</button></div>
+ <div class="grupo c-fundo"><label>Exagero vertical</label><select id="exag"><option value="1">1×</option><option value="3">3×</option><option value="5">5×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="20">20×</option></select></div>
  </div><div class="fila reserva">
- <div class="grupo"><label>Exagero vertical</label><select id="exag"><option value="1">1×</option><option value="3">3×</option><option value="5">5×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="20">20×</option></select></div>
- <div class="grupo"><label>Camadas</label><button class="cam ativo" data-m="lineamentos">Lineamentos</button><button class="cam ativo" data-m="cprm">Estruturas CPRM</button><button class="cam ativo" data-m="corpos">Corpos / Taió</button><button class="cam ativo" data-m="pocos">Poços</button></div>
+ <div class="grupo c-camadas"><label>Camadas</label><button class="cam ativo" data-m="lineamentos">Lineamentos</button><button class="cam ativo" data-m="cprm">Estruturas CPRM</button><button class="cam ativo" data-m="corpos">Corpos / Taió</button><button class="cam ativo" data-m="pocos">Poços</button><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-disc" title="Discos esquemáticos (raio de {R_DISCO_KM:.0f} km, extensão não medida) nas cotas das soleiras vistas nos poços; deixa o terreno translúcido. Com a seção aberta, onde os discos cruzam a cortina aparecem faixas verdes">Soleiras dos poços</button></div>
  </div><div class="fila">
- <div class="grupo"><label>Vista</label><button class="cm" data-c="-0.5,-0.85,0.55">Oblíqua</button><button class="cm" data-c="0,-0.01,1.5">Planta</button><button class="cm" data-c="0,-1.3,0.2">Perfil O→L</button><button class="cm" data-c="-1.3,0,0.2">Perfil S→N</button></div>
- <div class="grupo"><label>Direções</label><button id="btn-lateral">Rosetas</button></div>
- <div class="grupo"><label>Bloco</label><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-corte" title="Tira a metade sul do terreno e mostra a seção dos poços ANP de SC (cortina)">Abrir seção dos poços</button><button id="b-disc" title="Discos esquemáticos (raio de {R_DISCO_KM:.0f} km, extensão não medida) nas cotas das soleiras vistas nos poços; deixa o terreno translúcido. Com a seção aberta, onde os discos cruzam a cortina aparecem faixas verdes">Soleiras dos poços</button></div>
- <div class="grupo"><label>Regional</label><a href="https://tplumbingsystem.github.io/TPS_SEC2D/secao_regional.html"><button type="button" title="Seção regional: esquema da Bacia do Paraná e poços ANP de Santa Catarina">Seção regional ↗</button></a></div>
+ <div class="grupo c-camera"><label>Câmera</label><button class="cm" data-c="-0.5,-0.85,0.55">Oblíqua</button><button class="cm" data-c="0,-0.01,1.5">Planta</button><button class="cm" data-c="0,-1.3,0.2">Perfil O→L</button><button class="cm" data-c="-1.3,0,0.2">Perfil S→N</button></div>
+ <div class="grupo c-corte"><label>Corte</label><button id="b-corte" title="Tira a metade sul do terreno e mostra a seção dos poços ANP de SC (cortina)">Abrir seção dos poços</button></div>
+ <div class="grupo c-analise"><label>Análise</label><button id="btn-lateral">Rosetas</button></div>
+ <div class="grupo c-link"><label>Outras páginas</label><a href="https://tplumbingsystem.github.io/TPS_SEC2D/secao_regional.html"><button type="button" title="Seção regional: esquema da Bacia do Paraná e poços ANP de Santa Catarina">Seção regional ↗</button></a></div>
  <div class="grupo" id="grp-cfg" style="display:none"><button id="restaurar" title="Volta textura, exagero, camadas e rosetas ao padrão">Restaurar padrão (0)</button></div>
  </div>
  <div id="info">Relevo/batimetria: AWS Terrain Tiles · satélite: Esri · {len(pocos)} poços · área ≈ {dx / 1000:.0f} × {dy / 1000:.0f} km

@@ -119,3 +119,7 @@ As camadas das paredes do bloco e a cortina vêm das colunas dos **11 poços ANP
 ### Discos das soleiras dos poços
 
 O botão **Soleiras dos poços** liga discos esquemáticos (raio de 15 km, `R_DISCO_KM` em `gerar_panorama_3d.py`) nas cotas de cada soleira de diabásio vista nos poços ANP (aba `Corpos_intrusivos`). **O raio é uma escolha de desenho, não uma medida**; soleiras mais finas que 40 m são desenhadas com 40 m. Os discos deixam o terreno translúcido. Com a seção dos poços aberta, onde o disco cruza a cortina aparece uma faixa violeta (a corda do disco na reta). A Serra Geral usa a cor da CPRM (`#2E8B57`, camada de litologia do SIG SC).
+
+## Barra de ferramentas: cor por função (piloto, 28/12/2026)
+
+Os grupos da barra têm uma cor pelo tipo de função (`ux_cores.css`, matriz em `../_ux`): ciano = camadas que liga e desliga; violeta = fundo e aparência; azul-aço = câmera; rosa = corte; branco-gelo = análise (rosetas); cinza tracejado = link para outra página. Preenchido = ligado; só contorno = desligado ou ação de um clique. São cores só da interface, diferentes das cores das unidades geológicas. "Abrir seção dos poços" foi para o grupo Corte e "Camadas da bacia" e "Soleiras dos poços" para Camadas.
