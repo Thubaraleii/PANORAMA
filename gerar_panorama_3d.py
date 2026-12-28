@@ -39,6 +39,10 @@ CRS_UTM = "EPSG:31982"
 PANORAMA = (440000.0, 6930000.0, 790000.0, 7110000.0)
 TAIO_AREA = (582500.0, 6995000.0, 604500.0, 7029000.0)
 ZOOM_ELEV, ZOOM_SAT = 9, 10
+# geofisica regional: mapa de cores (Tilt da magnetometria aerea, AGG) -- imagem RGBA, SO LEITURA; sem barra de cores nem valores
+GEOF_REGIONAL = MESTRADO / "0_ORGANIZADO" / "02_Dados_GIS_Base" / "Geofisica_Organizada" / "Regional" / "Regional_Tilt_AGG_mag_4012.tif"
+GEOF_PASSO = 350.0             # m entre vertices da superficie do Tilt (o mapa original tem ~78 m)
+GEOF_ELEV = 25.0               # m acima do relevo, so para nao z-fight
 N_X = 330                      # vertices em X (Y proporcional)
 EXAGERO_PADRAO = 8
 ELEV_LINHA = 40.0
@@ -128,6 +132,47 @@ def triangulos_grade(ny, nx):
     return np.concatenate([a, b]), np.concatenate([b, d]), np.concatenate([c, c])
 
 
+def superficie_tilt(gx, gy, gz):
+    """Superficie do Tilt regional: grade UTM de GEOF_PASSO m sobre o relevo (interpolado), so onde ha dado no mapa.
+    Devolve um go.Mesh3d (cores do proprio mapa) ou None se o arquivo nao existir."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_origin
+    from rasterio.warp import reproject, transform_bounds
+    from scipy.interpolate import RegularGridInterpolator
+    if not GEOF_REGIONAL.exists():
+        return None
+    with rasterio.open(GEOF_REGIONAL) as r:
+        a = r.read().astype("float32")
+        alfa = (a[3] > 127) if r.count >= 4 else np.ones(a.shape[1:], bool)
+        bx0, by0, bx1, by1 = transform_bounds(r.crs, CRS_UTM, *r.bounds)
+        bx0, by0 = np.floor(bx0 / GEOF_PASSO) * GEOF_PASSO, np.floor(by0 / GEOF_PASSO) * GEOF_PASSO
+        w, h = int(np.ceil((bx1 - bx0) / GEOF_PASSO)), int(np.ceil((by1 - by0) / GEOF_PASSO))
+        tr = from_origin(bx0, by0 + h * GEOF_PASSO, GEOF_PASSO, GEOF_PASSO)
+        pm = np.stack([a[0] * alfa, a[1] * alfa, a[2] * alfa, alfa * 255.0]).astype("float32")     # cor pre-multiplicada
+        out = np.zeros((4, h, w), "float32")
+        for b in range(4):
+            reproject(pm[b], out[b], src_transform=r.transform, src_crs=r.crs, dst_transform=tr, dst_crs=CRS_UTM, resampling=Resampling.average)
+    al = out[3] / 255.0
+    rgb = np.where(al > 0.02, out[:3] / np.maximum(al, 1e-6), 0).clip(0, 255).transpose(1, 2, 0)
+    xs = bx0 + (np.arange(w) + 0.5) * GEOF_PASSO
+    ys = by0 + h * GEOF_PASSO - (np.arange(h) + 0.5) * GEOF_PASSO          # linhas de cima para baixo
+    X, Y = np.meshgrid(xs, ys)
+    interp = RegularGridInterpolator((gy[:, 0], gx[0, :]), gz, bounds_error=False, fill_value=None)
+    Z = interp(np.c_[Y.ravel(), X.ravel()]).reshape(h, w) + GEOF_ELEV
+    ok = al > 0.5
+    ti, tj, tk = triangulos_grade(h, w)
+    manter = ok.ravel()[ti] & ok.ravel()[tj] & ok.ravel()[tk]
+    ti, tj, tk = ti[manter], tj[manter], tk[manter]
+    usados = np.unique(np.concatenate([ti, tj, tk]))
+    novo = np.full(h * w, -1, int); novo[usados] = np.arange(len(usados))
+    print(f"  geofisica regional (Tilt): {w}x{h} celulas de {GEOF_PASSO:.0f} m, {len(usados)} vertices, {len(ti)} triangulos")
+    return go.Mesh3d(x=np.round(X.ravel()[usados], 0), y=np.round(Y.ravel()[usados], 0), z=np.round(Z.ravel()[usados], 0),
+                     i=novo[ti], j=novo[tj], k=novo[tk], vertexcolor=rgb.reshape(-1, 3)[usados].astype(np.uint8),
+                     name="Tilt magnético regional (AGG)", showlegend=False, hoverinfo="skip", visible=False, meta="geof",
+                     flatshading=True, lighting=dict(ambient=1.0, diffuse=0.0, specular=0.0))
+
+
 def main():
     x0, y0, x1, y1 = PANORAMA
     dx, dy = x1 - x0, y1 - y0
@@ -172,6 +217,10 @@ def main():
     for nome, cores, vis in (("tex_satelite", cor_sat, True), ("tex_geologia", cor_geo, False), ("tex_hipsometria", cor_hip, False)):
         fig.add_trace(go.Mesh3d(**base, vertexcolor=cores, name=nome, visible=vis, showlegend=False, hoverinfo="skip", meta=nome,
                                 lighting=dict(ambient=0.85, diffuse=0.45, specular=0.02)))
+
+    tilt = superficie_tilt(gx, gy, gz)
+    if tilt is not None:
+        fig.add_trace(tilt)
 
     # ---- bloco da bacia: colunas dos pocos ANP (projetadas na reta dos pocos e estendidas perpendicularmente a ela) ----
     B = BB.BlocoBacia(PLANILHA_POCOS, MILANI_JSON)
@@ -521,7 +570,7 @@ def main():
  <div class="grupo c-fundo"><label>Exagero vertical</label><select id="exag"><option value="1">1×</option><option value="3">3×</option><option value="5">5×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="20">20×</option></select></div>
  <div class="grupo c-fundo"><label>Tema</label><button id="t-esc" class="ativo">Escuro</button><button id="t-cla">Claro</button></div>
  </div><div class="fila reserva">
- <div class="grupo c-camadas"><label>Camadas</label><button class="cam ativo" data-m="lineamentos">Lineamentos</button><button class="cam ativo" data-m="cprm">Estruturas CPRM</button><button class="cam ativo" data-m="corpos">Corpos / Taió</button><button class="cam ativo" data-m="pocos">Poços</button><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-disc" title="Discos esquemáticos (raio de {R_DISCO_KM:.0f} km, extensão não medida) nas cotas das soleiras vistas nos poços; deixa o terreno translúcido. Com a seção aberta, onde os discos cruzam a cortina aparecem faixas verdes">Soleiras dos poços</button></div>
+ <div class="grupo c-camadas"><label>Camadas</label><button class="cam ativo" data-m="lineamentos">Lineamentos</button><button class="cam ativo" data-m="cprm">Estruturas CPRM</button><button class="cam ativo" data-m="corpos">Corpos / Taió</button><button class="cam ativo" data-m="pocos">Poços</button><button class="cam" data-m="geof" title="Tilt da magnetometria aérea (AGG) sobre o relevo: só imagem de cores, sem barra nem valores; cobre parte da área">Geofísica regional (Tilt)</button><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-disc" title="Discos esquemáticos (raio de {R_DISCO_KM:.0f} km, extensão não medida) nas cotas das soleiras vistas nos poços; deixa o terreno translúcido. Com a seção aberta, onde os discos cruzam a cortina aparecem faixas verdes">Soleiras dos poços</button></div>
  </div><div class="fila">
  <div class="grupo c-camera"><label>Câmera</label><button class="cm" data-c="-0.5,-0.85,0.55">Oblíqua</button><button class="cm" data-c="0,-0.01,1.5">Planta</button><button class="cm" data-c="0,-1.3,0.2">Perfil O→L</button><button class="cm" data-c="-1.3,0,0.2">Perfil S→N</button></div>
  <div class="grupo c-corte"><label>Corte</label><button id="b-corte" title="Tira a metade sul do terreno e mostra a seção dos poços ANP de SC (cortina)">Abrir seção dos poços</button></div>
@@ -529,6 +578,7 @@ def main():
  <div class="grupo c-link"><label>Outras páginas</label><a href="https://tplumbingsystem.github.io/TPS_SEC2D/secao_regional.html"><button type="button" title="Seção regional: esquema da Bacia do Paraná e poços ANP de Santa Catarina">Seção regional ↗</button></a></div>
  <div class="grupo" id="grp-cfg" style="display:none"><button id="restaurar" title="Volta textura, exagero, camadas e rosetas ao padrão">Restaurar padrão (0)</button></div>
  </div>
+ <div id="nota-geof" hidden style="padding:4px 14px;font-size:11px;opacity:.85">Geofísica regional: Tilt da magnetometria aérea (AGG) em cores do próprio mapa, sem barra de cores nem valores; cobre só parte da área (≈ 112 × 126 km); a superfície tem passo de 350 m e o mapa original ~78 m. Origem e processamento: a confirmar. Some quando a seção dos poços está aberta.</div>
  <div id="info">Relevo/batimetria: AWS Terrain Tiles · satélite: Esri · {len(pocos)} poços · área ≈ {dx / 1000:.0f} × {dy / 1000:.0f} km
   <br>Bloco da bacia: camadas dos {BLOCO_INFO['pocos']} poços ANP de SC projetadas numa reta (azimute {BLOCO_INFO['azimute']:.0f}°) e estendidas na perpendicular a ela; entre poços é interpolação linear; abaixo do fundo dos poços, só esquema (Milani e Zalán, 1998); a leste dos poços, sem controle. Discos das soleiras: raio esquemático de {BLOCO_INFO['raio_disco']:.0f} km, não medido; espessuras menores que {MIN_ESP:.0f} m são desenhadas com {MIN_ESP:.0f} m.</div></div>
 <div id="corpo"><div id="plot"></div>
@@ -561,7 +611,7 @@ def main():
 <script>{ux_js}</script>
 <script>
 var FIG = {fig_json}, AR = {{x: {ar['x']}, y: {ar['y']}, z: {ar['z']}}};
-var textura = 'tex_satelite', EXAG = {EXAGERO_PADRAO}, camadasOn = {{lineamentos: true, cprm: true, corpos: true, pocos: true}};
+var textura = 'tex_satelite', EXAG = {EXAGERO_PADRAO}, camadasOn = {{lineamentos: true, cprm: true, corpos: true, pocos: true, geof: false}};
 var gd = document.getElementById('plot');
 var BL = {{camadas: true, corte: false, discos: false}}, CORTE = {corte_json};
 var DS = {ds_json};
@@ -579,6 +629,7 @@ function visivelFinal() {{
     if (m === 'bl_disc') return BL.discos && !BL.corte;
     if (m === 'bl_disc_cut') return BL.corte;
     if (m && m.indexOf('tex_') === 0) return m === textura;
+    if (m === 'geof') return camadasOn.geof && !BL.corte;   // com a secao aberta a superficie some (ela cobriria o corte)
     if (m && camadasOn.hasOwnProperty(m)) return camadasOn[m] && (!NOME_DS[t.name] || dsOn[NOME_DS[t.name]]);
     return true; }});
   var atual = gd.data ? gd.data.map(function(t) {{ return t.visible; }}) : permitido;
@@ -629,7 +680,7 @@ Plotly.newPlot(gd, FIG.data, FIG.layout, {{responsive: true, displaylogo: false}
 document.querySelectorAll('.tex').forEach(function(b) {{ b.onclick = function() {{ textura = b.dataset.t;
   document.querySelectorAll('.tex').forEach(function(x) {{ x.classList.toggle('ativo', x === b); }}); redesenhar({{vis: true}}); }}; }});
 document.querySelectorAll('.cam').forEach(function(b) {{ b.onclick = function() {{ camadasOn[b.dataset.m] = !camadasOn[b.dataset.m];
-  b.classList.toggle('ativo', camadasOn[b.dataset.m]); redesenhar({{vis: true}}); }}; }});
+  b.classList.toggle('ativo', camadasOn[b.dataset.m]); document.getElementById('nota-geof').hidden = !camadasOn.geof; redesenhar({{vis: true}}); }}; }});
 document.querySelectorAll('.cm').forEach(function(b) {{ b.onclick = function() {{ var c = b.dataset.c.split(',').map(parseFloat);
   Plotly.relayout(gd, {{'scene.camera.eye': {{x: c[0], y: c[1], z: c[2]}}, 'scene.camera.up': {{x: 0, y: 0, z: 1}}}}); }}; }});
 // bloco da bacia: camadas nas paredes e corte (a metade sul do terreno sai trocando os indices dos triangulos)
