@@ -26,7 +26,7 @@ UNIDADES = [
     ("Fm_Irati", "Irati", "#C8625D"),
     ("Fm_Palermo", "Palermo", "#FF7757"),
     ("Fm_RioBonito", "Rio Bonito", "#E3644F"),
-    ("Gp_Itarare", "Itararé", "#B5173D"),
+    ("Gp_Itarare", "Itararé", "#CDBA96"),
     ("Gp_Parana", "Grupo Paraná", "#B7D6C6"),
     ("Gp_RioIvai", "Rio Ivaí", "#DB7C28"),
     ("Embasamento", "Embasamento (poços)", "#B72D22"),
