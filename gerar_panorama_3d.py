@@ -49,7 +49,7 @@ URL_TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}
 PLANILHA_POCOS = BANCO / "dados_base" / "pocos_ANP_isolados.xlsx"
 MILANI_JSON = AQUI / "dados_regionais" / "milani_esquema.json"
 COR_DISCO = "#2E8B57"   # soleiras = Serra Geral: mesma cor da CPRM
-R_DISCO_KM = 30.0              # raio ESQUEMATICO dos discos das soleiras dos pocos (nao medido)
+R_DISCO_KM = 15.0              # raio ESQUEMATICO dos discos das soleiras dos pocos (nao medido)
 
 
 def camadas_planilha_pocos(f_relevo, nomes_permitidos):
