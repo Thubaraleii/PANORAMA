@@ -22,6 +22,8 @@ AQUI = Path(__file__).parent
 MESTRADO = AQUI.parent.parent
 sys.path.insert(0, str(MESTRADO / "4_GIT_TPS" / "mod3d"))
 import gerar_visualizador_3d as v  # noqa: E402  (paleta e constantes da marca)
+sys.path.insert(0, str(AQUI))
+import bloco_bacia as BB  # noqa: E402  (bloco da Bacia do Parana: colunas dos pocos ANP + esquema de Milani)
 
 BANCO = MESTRADO / "2_Banco_de_Dados"
 LINEAMENTOS_GPKG = BANCO / "Unificação" / "lineamentos_direcoes.gpkg"
@@ -45,6 +47,7 @@ URL_TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}
 
 
 PLANILHA_POCOS = BANCO / "dados_base" / "pocos_ANP_isolados.xlsx"
+MILANI_JSON = AQUI / "dados_regionais" / "milani_esquema.json"
 
 
 def camadas_planilha_pocos(f_relevo, nomes_permitidos):
@@ -168,15 +171,84 @@ def main():
         fig.add_trace(go.Mesh3d(**base, vertexcolor=cores, name=nome, visible=vis, showlegend=False, hoverinfo="skip", meta=nome,
                                 lighting=dict(ambient=0.85, diffuse=0.45, specular=0.02)))
 
-    # saia do bloco (paredes) ate o piso
-    zmin = float(gz.min()) - 300
+    # ---- bloco da bacia: colunas dos pocos ANP (projetadas na reta dos pocos e estendidas perpendicularmente a ela) ----
+    B = BB.BlocoBacia(PLANILHA_POCOS, MILANI_JSON)
+    print(f"  bloco da bacia: {len(B.pocos)} pocos, ajuste do esquema de Milani {B.ajuste:+.0f} m, residuos nos pocos com embasamento {B.resid} m")
+    # perimetro da janela (poligonal fechada) com o relevo nos vertices
+    per = np.concatenate([np.c_[gx[0, :], gy[0, :], gz[0, :]], np.c_[gx[1:, -1], gy[1:, -1], gz[1:, -1]],
+                          np.c_[gx[-1, -2::-1], gy[-1, -2::-1], gz[-1, -2::-1]], np.c_[gx[-2::-1, 0], gy[-2::-1, 0], gz[-2::-1, 0]]])
+    s_per, _ = B.proj(per[:, 0], per[:, 1])
+    C_per, piso_per, ext_per = B.contatos(s_per)
+    zmin = min(float(gz.min()) - 300, float(ext_per[ext_per > -1e5].min()) - 500)
+    # saia lisa (usada quando o bloco da bacia esta desligado)
     px_, py_, pz_, pi_, pj_, pk_ = v.paredes_caixa(gx, gy, gz, np.full_like(gz, zmin))
-    fig.add_trace(go.Mesh3d(x=np.round(px_, 0), y=np.round(py_, 0), z=pz_, i=pi_, j=pj_, k=pk_, color="#2A4663",
+    fig.add_trace(go.Mesh3d(x=np.round(px_, 0), y=np.round(py_, 0), z=pz_, i=pi_, j=pj_, k=pk_, color="#2A4663", meta="bl_lisa",
                             flatshading=False, hoverinfo="skip", showlegend=False, lighting=dict(ambient=0.9, diffuse=0.1)))
 
     def z_em(xs, ys, extra):
         r = amostrar(elev_img, elev_ext, np.asarray(xs, float), np.asarray(ys, float))
         return r[..., 0] * 256 + r[..., 1] + r[..., 2] / 256 - 32768 + extra
+
+    # ---- bloco da bacia: paredes estratificadas (saia inteira e so a metade norte) e a cortina ao longo da reta dos pocos ----
+    def pilha(xs, ys, terra, s_km):
+        """Cotas de topo/base de cada faixa (unidades, fundo dos pocos, esquema de Milani) recortadas no relevo."""
+        C, piso, ext = B.contatos(s_km)
+        Ct = np.minimum(C, terra)
+        Ct[0] = terra
+        for k in range(1, Ct.shape[0]):
+            Ct[k] = np.minimum(Ct[k], Ct[k - 1])
+        f = np.minimum(piso, terra)
+        e = np.minimum(ext, f)
+        faixas = [(rot, cor, Ct[k], Ct[k + 1] if k + 1 < len(BB.UNIDADES) else f) for k, (_, rot, cor) in enumerate(BB.UNIDADES)]
+        faixas += [(BB.ROT_EXT, BB.COR_EXT, f, e), (BB.ROT_EMB_ESQ, BB.COR_EMB_ESQ, e, np.full_like(e, zmin))]
+        return faixas
+
+    def adicionar_bloco(xs, ys, terra, modo, manter_extra):
+        s_km, _ = B.proj(xs, ys)
+        for rot, cor, zt, zb in pilha(xs, ys, terra, s_km) + [(BB.ROT_NEUTRO, BB.COR_NEUTRO, terra, np.full_like(terra, zmin))]:
+            neutro = rot == BB.ROT_NEUTRO
+            X, Y, Z, I, J, K = BB.faixa(xs, ys, zt, zb)
+
+            def manter(cx_, cy_, cz_):
+                sc, _ = B.proj(cx_, cy_)
+                return (sc > B.s_max if neutro else sc <= B.s_max) & manter_extra(cx_, cy_)
+            r = BB.recortar(X, Y, Z, I, J, K, manter)
+            if r is None:
+                continue
+            X, Y, Z, I, J, K = r
+            fig.add_trace(go.Mesh3d(x=np.round(X, 0), y=np.round(Y, 0), z=np.round(Z, 0), i=I, j=J, k=K, color=cor, flatshading=False, name=rot,
+                                    legendgroup="bl_" + rot, showlegend=(modo == "bl_full"), meta=modo, hoverinfo="name",
+                                    lighting=dict(ambient=0.95, diffuse=0.1)))
+
+    adicionar_bloco(per[:, 0], per[:, 1], per[:, 2], "bl_full", lambda cx_, cy_: np.ones_like(cx_, bool))
+    adicionar_bloco(per[:, 0], per[:, 1], per[:, 2], "bl_cut", lambda cx_, cy_: B.norte(cx_, cy_) >= 0)
+    # cortina ao longo da reta dos pocos, de uma borda da janela a outra
+    s_amostra = np.arange(-400.0, 800.0, 0.5)
+    qx, qy = B.ponto(s_amostra)
+    dentro = (qx >= PANORAMA[0]) & (qx <= PANORAMA[2]) & (qy >= PANORAMA[1]) & (qy <= PANORAMA[3])
+    s_in, s_out = float(s_amostra[dentro].min()), float(s_amostra[dentro].max())
+    s_cort = np.linspace(s_in, s_out, int(s_out - s_in) + 1)
+    cxs, cys = B.ponto(s_cort)
+    czs = z_em(cxs, cys, 0.0)
+    adicionar_bloco(cxs, cys, czs, "bl_cut", lambda cx_, cy_: np.ones_like(cx_, bool))
+    # poços da reta marcados na cortina (boca -> fundo)
+    hx, hy, hz = [], [], []
+    for p in B.pocos:
+        sp_ = p["s"]
+        if not (s_in <= sp_ <= s_out):
+            continue
+        px0, py0 = B.ponto(sp_)
+        zt0 = float(z_em([px0], [py0], 0.0)[0])
+        hx += [float(px0)] * 2 + [np.nan]; hy += [float(py0)] * 2 + [np.nan]; hz += [zt0, p["collar"] - p["td"], np.nan]
+    fig.add_trace(go.Scatter3d(x=hx, y=hy, z=hz, mode="lines", line=dict(color="#FFFFFF", width=3), name="Poços projetados na cortina", showlegend=False,
+                               hoverinfo="skip", meta="bl_cut"))
+    # corte do terreno: so o lado norte da reta (JS troca os indices dos triangulos)
+    cxt, cyt = base["x"][ti].astype(float) + base["x"][tj] + base["x"][tk], base["y"][ti].astype(float) + base["y"][tj] + base["y"][tk]
+    norte_t = B.norte(cxt / 3.0, cyt / 3.0) >= 0
+    CORTE = dict(F=[base64.b64encode(a.astype("<i4").tobytes()).decode() for a in (ti, tj, tk)],
+                 N=[base64.b64encode(a[norte_t].astype("<i4").tobytes()).decode() for a in (ti, tj, tk)])
+    BLOCO_INFO = dict(azimute=round(float(np.degrees(np.arctan2(B.d[0], B.d[1])) % 360), 0), s_max=round(B.s_max, 0), ajuste=round(B.ajuste, 0),
+                      pocos=len(B.pocos), s_in=round(s_in, 0), s_out=round(s_out, 0))
 
     janela = box(*PANORAMA)
     # lineamentos regionais
@@ -279,8 +351,9 @@ def main():
                 for k in range(len(pts) - 1):
                     az = float(np.degrees(np.arctan2(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1])) % 180)
                     dentro_buf = int(poly_buf.contains(_Pt((pts[k][0] + pts[k + 1][0]) / 2, (pts[k][1] + pts[k + 1][1]) / 2)))
+                    lado_norte = int(float(B.norte((pts[k][0] + pts[k + 1][0]) / 2, (pts[k][1] + pts[k + 1][1]) / 2)) >= 0)   # 0 = metade removida no corte
                     out.append([round(pts[k][0]), round(pts[k][1]), round(float(zs[k])), round(pts[k + 1][0]),
-                                round(pts[k + 1][1]), round(float(zs[k + 1])), round(az, 1), cont_fid[0], dentro_buf])
+                                round(pts[k + 1][1]), round(float(zs[k + 1])), round(az, 1), cont_fid[0], dentro_buf, lado_norte])
         return out
 
     ds = {
@@ -322,6 +395,7 @@ def main():
         ),
     )
     fig_json = fig.to_json()
+    corte_json = json.dumps(CORTE)
     ar = dict(x=1.06, y=round(1.06 * dy / dx, 4), z=round((zmax - zmin + 60) / dx, 6))
 
     logo = base64.b64encode(LOGO_PATH.read_bytes()).decode() if LOGO_PATH.exists() else ""
@@ -397,10 +471,12 @@ def main():
  </div><div class="fila">
  <div class="grupo"><label>Vista</label><button class="cm" data-c="-0.5,-0.85,0.55">Oblíqua</button><button class="cm" data-c="0,-0.01,1.5">Planta</button><button class="cm" data-c="0,-1.3,0.2">Perfil O→L</button><button class="cm" data-c="-1.3,0,0.2">Perfil S→N</button></div>
  <div class="grupo"><label>Direções</label><button id="btn-lateral">Rosetas</button></div>
- <div class="grupo"><label>Regional</label><a href="https://thubaraleii.github.io/ZOOM3D/regional_furos_3d.html"><button type="button">Recorte regional (furos) ↗</button></a><a href="https://thubaraleii.github.io/geoword/reconstrucao_regional.html"><button type="button">Paleomapa ↗</button></a></div>
+ <div class="grupo"><label>Bloco</label><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-corte" title="Tira a metade sul do terreno e mostra a seção dos poços ANP de SC (cortina)">Abrir seção dos poços</button></div>
+ <div class="grupo"><label>Regional</label><a href="https://tplumbingsystem.github.io/TPS_SEC2D/secao_regional.html"><button type="button" title="Seção regional: esquema da Bacia do Paraná e poços ANP de Santa Catarina">Seção regional ↗</button></a></div>
  <div class="grupo" id="grp-cfg" style="display:none"><button id="restaurar" title="Volta textura, exagero, camadas e rosetas ao padrão">Restaurar padrão (0)</button></div>
  </div>
- <div id="info">Relevo/batimetria: AWS Terrain Tiles · satélite: Esri · {len(pocos)} poços · área ≈ {dx / 1000:.0f} × {dy / 1000:.0f} km</div></div>
+ <div id="info">Relevo/batimetria: AWS Terrain Tiles · satélite: Esri · {len(pocos)} poços · área ≈ {dx / 1000:.0f} × {dy / 1000:.0f} km
+  <br>Bloco da bacia: camadas dos {BLOCO_INFO['pocos']} poços ANP de SC projetadas numa reta (azimute {BLOCO_INFO['azimute']:.0f}°) e estendidas na perpendicular a ela; entre poços é interpolação linear; abaixo do fundo dos poços, só esquema (Milani e Zalán, 1998); a leste dos poços, sem controle.</div></div>
 <div id="corpo"><div id="plot"></div>
 <aside id="lateral" style="display:none">
  <div class="cab"><h2>Direções dos lineamentos</h2>
@@ -433,6 +509,7 @@ def main():
 var FIG = {fig_json}, AR = {{x: {ar['x']}, y: {ar['y']}, z: {ar['z']}}};
 var textura = 'tex_satelite', EXAG = {EXAGERO_PADRAO}, camadasOn = {{lineamentos: true, cprm: true, corpos: true, pocos: true}};
 var gd = document.getElementById('plot');
+var BL = {{camadas: true, corte: false}}, CORTE = {corte_json};
 var DS = {ds_json};
 var dsOn = {{falha: true, fratura: true, dique: true, loc_pos: true, loc_neg: true}}, bins = {{}};
 var NOME_DS = {{}}; Object.keys(DS).forEach(function(k) {{ NOME_DS[DS[k].traco] = k; }});
@@ -442,6 +519,9 @@ function altura() {{ return window.innerHeight - document.getElementById('barra'
 var ocultas = [], EXAG_APLICADO = null;
 function visivelFinal() {{
   var permitido = FIG.data.map(function(t) {{ var m = t.meta;
+    if (m === 'bl_lisa') return !BL.camadas && !BL.corte;
+    if (m === 'bl_full') return BL.camadas && !BL.corte;
+    if (m === 'bl_cut') return BL.corte;
     if (m && m.indexOf('tex_') === 0) return m === textura;
     if (m && camadasOn.hasOwnProperty(m)) return camadasOn[m] && (!NOME_DS[t.name] || dsOn[NOME_DS[t.name]]);
     return true; }});
@@ -496,6 +576,19 @@ document.querySelectorAll('.cam').forEach(function(b) {{ b.onclick = function() 
   b.classList.toggle('ativo', camadasOn[b.dataset.m]); redesenhar({{vis: true}}); }}; }});
 document.querySelectorAll('.cm').forEach(function(b) {{ b.onclick = function() {{ var c = b.dataset.c.split(',').map(parseFloat);
   Plotly.relayout(gd, {{'scene.camera.eye': {{x: c[0], y: c[1], z: c[2]}}, 'scene.camera.up': {{x: 0, y: 0, z: 1}}}}); }}; }});
+// bloco da bacia: camadas nas paredes e corte (a metade sul do terreno sai trocando os indices dos triangulos)
+function i32(b) {{ var t = atob(b), a = new Uint8Array(t.length); for (var q = 0; q < t.length; q++) a[q] = t.charCodeAt(q); return new Int32Array(a.buffer); }}
+var IDX_TEX = []; FIG.data.forEach(function(t, i) {{ if (t.meta && t.meta.indexOf('tex_') === 0) IDX_TEX.push(i); }});
+var TRI = {{F: CORTE.F.map(i32), N: CORTE.N.map(i32)}};
+function aplicarBloco() {{
+  document.getElementById('b-bl').classList.toggle('ativo', BL.camadas);
+  document.getElementById('b-corte').classList.toggle('ativo', BL.corte);
+  var T = BL.corte ? TRI.N : TRI.F;
+  Plotly.restyle(gd, {{i: IDX_TEX.map(function() {{ return T[0]; }}), j: IDX_TEX.map(function() {{ return T[1]; }}), k: IDX_TEX.map(function() {{ return T[2]; }})}}, IDX_TEX);
+  return redesenhar({{vis: true, d3: true}});
+}}
+document.getElementById('b-bl').onclick = function() {{ BL.camadas = !BL.camadas; if (!BL.camadas) BL.corte = false; aplicarBloco(); }};
+document.getElementById('b-corte').onclick = function() {{ BL.corte = !BL.corte; if (BL.corte) BL.camadas = true; aplicarBloco(); }};
 document.getElementById('exag').onchange = function() {{ EXAG = parseFloat(this.value); redesenhar({{exag: true}}); }};
 window.addEventListener('resize', function() {{ gd.style.height = altura() + 'px'; document.getElementById('lateral').style.height = altura() + 'px'; Plotly.Plots.resize(gd); Plotly.Plots.resize(document.getElementById('roseta')); Plotly.Plots.resize(document.getElementById('roseta2')); }});
 
@@ -598,6 +691,7 @@ function atualizar3d(l) {{
     if (ti < 0) return;
     var x = [], y = [], z = [];
     if (dsOn[k]) DS[k].seg.forEach(function(s) {{
+      if (BL.corte && !s[9]) return;   // com a seção aberta, as linhas da metade removida não ficam no ar
       var b = binDe(s[6]), dest = false;
       ROSAS.forEach(function(r, q) {{
         if (r.on[k] && (r.area === 'pan' || s[8]) && (nSel(r) > 0 ? r.bins[b] : r.area === 'taio')) {{ dest = true; var h = hl[q]; h.x.push(s[0], s[3], null); h.y.push(s[1], s[4], null); h.z.push(s[2] + 8 + q * 4, s[5] + 8 + q * 4, null); }}
@@ -650,6 +744,7 @@ function lembrar() {{
 }}
 document.getElementById('restaurar').onclick = function() {{
   aplicarEstado(JSON.parse(JSON.stringify(PADRAO_CFG)));
+  BL.camadas = true; BL.corte = false; aplicarBloco();
   atualizarRosetas(); redesenhar({{vis: true, exag: true, dir: true}});
 }};
 aplicarEstado(UX.lerConfig(ARM, CHAVE_CFG, PADRAO_CFG, VALIDOS_CFG));

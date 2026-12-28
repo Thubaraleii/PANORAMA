@@ -22,7 +22,7 @@ continental), para análise regional de lineamentos, poços e geologia, como bas
 
 **Poços:** poços (ANP e SAG) dentro do recorte, como marcadores com haste proporcional à profundidade total; intervalos de soleiras e topos de unidade nos poços da compilação ANP/CPRM.
 
-**Regional** (botões na barra): [Recorte regional (furos)](https://thubaraleii.github.io/ZOOM3D/regional_furos_3d.html) e [Paleomapa](https://thubaraleii.github.io/geoword/reconstrucao_regional.html).
+**Bloco** (botões na barra): *Camadas da bacia* troca as paredes lisas do bloco pelas camadas da Bacia do Paraná; *Abrir seção dos poços* tira a metade sul do terreno e mostra a cortina da seção. **Regional**: [Seção regional](https://tplumbingsystem.github.io/TPS_SEC2D/secao_regional.html) (2D). O [Paleomapa](https://thubaraleii.github.io/geoword/) fica no GeoWorld.
 
 ## Dados e métodos
 
@@ -105,3 +105,13 @@ Bibliotecas e ferramentas de terceiros, com suas licenças: [`THIRD_PARTY_NOTICE
 
 **Afonso Henrique de Jesus** — Mestrado em Geologia, Universidade Federal de Santa Catarina (UFSC).
 Projeto: *Architecture and Geochemical Evolution of the Taió Intrusive Plumbing System* (Taió, SC — Bacia do Paraná).
+
+## Bloco da Bacia do Paraná (`bloco_bacia.py`)
+
+As camadas das paredes do bloco e a cortina vêm das colunas dos **11 poços ANP de SC** (`2_Banco_de_Dados/dados_base/pocos_ANP_isolados.xlsx`, só leitura):
+
+- Os poços são projetados numa reta de mínimos quadrados (azimute ≈ 106°) e cada camada é **interpolada linearmente** em função da distância ao longo dela, depois **estendida perpendicularmente à reta** (hipótese: sem variação nessa direção). Poços chegam a 64 km da reta.
+- O topo de tudo é o relevo do próprio panorama (as unidades acima dele estão erodidas).
+- **Abaixo do fundo dos poços não há controle.** O preenchimento até o embasamento segue, só como ilustração, o contato do esquema de Milani e Zalán (1998) digitalizado (`dados_regionais/milani_esquema.json`), deslocado por uma constante (mediana nos poços que atingiram o embasamento; resíduos de até ~800 m).
+- A leste do último poço (até 10 km além dele) as paredes ficam em cor neutra: **sem controle**.
+- Com a seção aberta, as linhas (lineamentos, falhas, fraturas, diques) da metade removida deixam de ser desenhadas.
