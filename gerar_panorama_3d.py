@@ -459,6 +459,8 @@ def main():
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
 <style>
  :root {{ --bg:{v.MARCA_NAVY}; --painel:{v.MARCA_ROXO_ESCURO}; --txt:{v.MARCA_CINZA_CLARO}; --ac:{v.MARCA_ROXO}; }}
+ body.claro {{ --bg:#F4F6FA; --painel:#FFFFFF; --txt:{v.MARCA_NAVY}; }}
+ body.claro #lateral details.sec {{ background:rgba(7,23,41,.04); border-color:rgba(7,23,41,.18); }}
  * {{ box-sizing:border-box; }}
  body {{ margin:0; background:var(--bg); color:var(--txt); font-family:{v.MARCA_FONTE}; overflow:hidden; }}
  #barra {{ padding:6px 14px; background:var(--painel); border-bottom:2px solid var(--ac); }}
@@ -517,6 +519,7 @@ def main():
 <div id="barra"><div class="fila reserva"><h1><b>Panorama 3D</b> — norte de SC</h1>
  <div class="grupo c-fundo"><label>Fundo</label><button class="tex ativo" data-t="tex_satelite">Satélite</button><button class="tex" data-t="tex_geologia">Geologia SC (CPRM)</button><button class="tex" data-t="tex_hipsometria">Hipsometria + batimetria</button></div>
  <div class="grupo c-fundo"><label>Exagero vertical</label><select id="exag"><option value="1">1×</option><option value="3">3×</option><option value="5">5×</option><option value="8" selected>8×</option><option value="12">12×</option><option value="20">20×</option></select></div>
+ <div class="grupo c-fundo"><label>Tema</label><button id="t-esc" class="ativo">Escuro</button><button id="t-cla">Claro</button></div>
  </div><div class="fila reserva">
  <div class="grupo c-camadas"><label>Camadas</label><button class="cam ativo" data-m="lineamentos">Lineamentos</button><button class="cam ativo" data-m="cprm">Estruturas CPRM</button><button class="cam ativo" data-m="corpos">Corpos / Taió</button><button class="cam ativo" data-m="pocos">Poços</button><button id="b-bl" class="ativo" title="Mostra as camadas da Bacia do Paraná nas paredes do bloco (poços ANP; abaixo do fundo dos poços, só esquema)">Camadas da bacia</button><button id="b-disc" title="Discos esquemáticos (raio de {R_DISCO_KM:.0f} km, extensão não medida) nas cotas das soleiras vistas nos poços; deixa o terreno translúcido. Com a seção aberta, onde os discos cruzam a cortina aparecem faixas verdes">Soleiras dos poços</button></div>
  </div><div class="fila">
@@ -702,20 +705,20 @@ function rmaxDe(r) {{
   var s = somaBins(r); return Math.max.apply(null, s.concat([0]));
 }}
 function desenhar(r, rmax) {{
-  var cor = '{v.MARCA_CINZA_CLARO}', sel = nSel(r) > 0;
+  var cor = window.CLARO ? '{v.MARCA_NAVY}' : '{v.MARCA_CINZA_CLARO}', grade = window.CLARO ? '#C8D0DC' : '#2A4663', sel = nSel(r) > 0;
   var tr = Object.keys(DS).filter(function(k) {{ return r.on[k]; }}).map(function(k) {{
     var th = [], rr = [], op = [];
     for (var b = 0; b < NB; b++) {{ [b * 10 + 5, b * 10 + 185].forEach(function(a) {{ th.push(a); rr.push((r.area === 'taio' ? DS[k].binsT : DS[k].bins)[b]); op.push(!sel || r.bins[b] ? 1 : 0.3); }}); }}
     return {{type: 'barpolar', theta: th, r: rr, width: 10, name: DS[k].nome, marker: {{color: DS[k].cor, opacity: op, line: {{color: '#071729', width: 0.5}}}},
             hovertemplate: '%{{theta}}°: %{{r:.1f}} km<extra>' + DS[k].nome + '</extra>'}};
   }});
-  var rad = {{color: cor, gridcolor: '#2A4663', ticksuffix: ' km', angle: 45, tickangle: 45}};
+  var rad = {{color: cor, gridcolor: grade, ticksuffix: ' km', angle: 45, tickangle: 45}};
   if (rmax) rad.range = [0, rmax * 1.05];
   Plotly.react(r.div, tr, {{
     paper_bgcolor: 'rgba(0,0,0,0)', font: {{color: cor, size: 11}}, margin: {{l: 32, r: 32, t: 8, b: 16}}, showlegend: false,
     polar: {{bgcolor: 'rgba(0,0,0,0)', barmode: 'stack',
       angularaxis: {{rotation: 90, direction: 'clockwise', tickmode: 'array', tickvals: [0, 45, 90, 135, 180, 225, 270, 315],
-                    ticktext: ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'], color: cor, gridcolor: '#2A4663'}},
+                    ticktext: ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'], color: cor, gridcolor: grade}},
       radialaxis: rad}},
   }}, {{displayModeBar: false, responsive: true}});
 }}
@@ -775,6 +778,21 @@ function estadoAtual() {{
   ROSAS.forEach(function(r) {{ var o = {{area: r.area}}; DS_KS.forEach(function(k) {{ o[k] = !!r.on[k]; }}); e.ros[r.id] = o; }});
   return e;
 }}
+// Tema (Escuro/Claro): so aparencia; nao entra na configuracao lembrada.
+window.CLARO = false;
+function aplicarTema(claro) {{
+  window.CLARO = claro;
+  document.body.classList.toggle('claro', claro);
+  document.getElementById('t-esc').classList.toggle('ativo', !claro); document.getElementById('t-cla').classList.toggle('ativo', claro);
+  var t = claro ? {{paper: '{v.MARCA_CINZA_CLARO}', cena: '#FFFFFF', txt: '{v.MARCA_NAVY}', grade: '#D0D0D8', leg: 'rgba(255,255,255,0.85)'}}
+                : {{paper: '{v.MARCA_NAVY}', cena: '#0C2945', txt: '{v.MARCA_CINZA_CLARO}', grade: '#2A4663', leg: 'rgba(12,41,69,0.8)'}};
+  var patch = {{paper_bgcolor: t.paper, 'font.color': t.txt, 'legend.bgcolor': t.leg, 'legend.font.color': t.txt}};
+  ['xaxis', 'yaxis', 'zaxis'].forEach(function(e) {{ patch['scene.' + e + '.backgroundcolor'] = t.cena; patch['scene.' + e + '.gridcolor'] = t.grade; patch['scene.' + e + '.zerolinecolor'] = t.grade; patch['scene.' + e + '.color'] = t.txt; }});
+  Plotly.relayout(gd, patch);
+  atualizarRosetas();
+}}
+document.getElementById('t-esc').onclick = function() {{ aplicarTema(false); }};
+document.getElementById('t-cla').onclick = function() {{ aplicarTema(true); }};
 var PADRAO_CFG = estadoAtual();
 var VALIDOS_CFG = {{'textura': ['tex_satelite', 'tex_geologia', 'tex_hipsometria'], 'exag': [1, 3, 5, 8, 12, 20], 'ros.A.area': ['pan', 'taio'], 'ros.B.area': ['pan', 'taio']}};
 function aplicarEstado(e) {{
